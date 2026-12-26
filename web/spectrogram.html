@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="View a real-time logarithmic spectrogram of microphone audio with the Resonate resonator bank."
+    />
+    <title>Resonate · Live spectrogram</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="spectrogram.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-name" href="https://alexandrefrancois.org/">ARJF</a>
+        <a class="academia-link" href="https://alexandrefrancois.org/academia/">Academia</a>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="project-hero" id="top" aria-labelledby="page-title">
+        <img class="project-logo" src="assets/resonate-logo.png" alt="Resonate circular spiral logo" />
+        <div class="project-intro">
+          <h1 id="page-title">Resonate</h1>
+          <p>
+            A low latency, low memory footprint, and low computational cost
+            algorithm to evaluate perceptually relevant spectral information
+            from audio (and other) signals.
+          </p>
+        </div>
+      </section>
+
+      <nav class="section-nav" aria-label="Page sections">
+        <a href="index.html">Simple demo</a>
+        <a href="live.html">Live microphone demo</a>
+        <a href="#spectrogram">Live spectrogram</a>
+      </nav>
+
+      <section class="overview">
+        <h2>Live frequency over time</h2>
+        <p>
+          See how microphone input changes across the Resonate bank’s logarithmic
+          frequency scale. Brighter colors indicate stronger resonator response.
+          Audio is analyzed locally in your browser and is not recorded or uploaded.
+        </p>
+      </section>
+
+      <section class="demo-section" id="spectrogram" aria-labelledby="spectrogram-title">
+        <div class="section-title-row">
+          <div>
+            <p class="eyebrow">LIVE AUDIO · WEBASSEMBLY</p>
+            <h2 id="spectrogram-title">Microphone spectrogram</h2>
+          </div>
+          <span class="engine-status">
+            <span class="engine-dot"></span>
+            <span id="engine-status">Loading WebAssembly…</span>
+          </span>
+        </div>
+
+        <div class="live-controls">
+          <label class="bank-control" for="bank-size">
+            <span class="control-label">Bank</span>
+            <select id="bank-size" disabled>
+              <option value="49">49 resonators</option>
+              <option value="98" selected>98 resonators</option>
+            </select>
+          </label>
+          <button id="microphone-toggle" class="analyze-button" type="button" disabled>
+            Start microphone
+          </button>
+        </div>
+
+        <div class="chart-meta">
+          <span>Frequency <span class="muted">· logarithmic scale</span></span>
+          <span id="spectrogram-readout">Start the microphone to see live audio</span>
+        </div>
+        <canvas
+          id="spectrogram-chart"
+          aria-label="Live logarithmic frequency spectrogram of microphone audio, with time moving from right to left"
+          role="img"
+        ></canvas>
+        <div class="spectrogram-axis" aria-hidden="true">
+          <span id="low-frequency-label">32.7 Hz</span>
+          <span>110 Hz</span><span>400 Hz</span><span>1.6 kHz</span>
+          <span id="high-frequency-label">8.9 kHz</span>
+        </div>
+        <div class="spectrogram-time-axis" aria-hidden="true">
+          <span>Older audio</span><span>Time</span><span>Now</span>
+        </div>
+        <div class="spectrogram-legend">
+          <span>Lower response</span>
+          <span class="legend-gradient" aria-hidden="true"></span>
+          <span>Higher response</span>
+        </div>
+        <p class="chart-note">
+          New audio appears at the right and moves left. Microphone access starts
+          only when you press the button.
+        </p>
+      </section>
+
+      <footer class="site-footer">
+        <span>Alexandre R.J. François</span>
+        <a href="https://alexandrefrancois.org/Resonate/">Resonate project page</a>
+      </footer>
+    </main>
+  </body>
+</html>

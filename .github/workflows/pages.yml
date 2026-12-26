@@ -1,0 +1,52 @@
+name: Build and deploy demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      - name: Compile the WebAssembly module
+        run: >-
+          em++ src/wasm_api.cpp -I include -std=c++17 -O3 -msimd128
+          -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createResonatorModule
+          -sALLOW_MEMORY_GROWTH=1
+          -sEXPORTED_RUNTIME_METHODS=HEAPF32
+          -sEXPORTED_FUNCTIONS='["_rb_create","_rb_destroy","_rb_size","_rb_reset","_rb_process_block","_rb_alloc_f32","_rb_free"]'
+          -o web/resonator.js
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

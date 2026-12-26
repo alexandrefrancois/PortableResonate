@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="An interactive browser demonstration of the Resonate resonator bank, compiled to WebAssembly."
+    />
+    <title>Resonate · WebAssembly demo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="demo.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-name" href="https://alexandrefrancois.org/">ARJF</a>
+        <a class="academia-link" href="https://alexandrefrancois.org/academia/"
+          >Academia</a
+        >
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="project-hero" id="top" aria-labelledby="page-title">
+        <img
+          class="project-logo"
+          src="assets/resonate-logo.png"
+          alt="Resonate circular spiral logo"
+        />
+        <div class="project-intro">
+          <h1 id="page-title">Resonate</h1>
+          <p>
+            A low latency, low memory footprint, and low computational cost
+            algorithm to evaluate perceptually relevant spectral information
+            from audio (and other) signals.
+          </p>
+        </div>
+      </section>
+
+      <nav class="section-nav" aria-label="Page sections">
+        <a href="#overview">Overview</a>
+        <a href="#demo">Demo</a>
+        <a href="#implementation">Implementation</a>
+        <a href="live.html">Live microphone demo</a>
+      </nav>
+
+      <section class="overview" id="overview">
+        <h2>Overview</h2>
+        <p>
+          This page demonstrates a bank of fixed-frequency Resonate resonators
+          compiled from portable C++ to WebAssembly. A generated sine wave is
+          processed sample by sample; the chart shows each resonator’s response
+          across a logarithmic frequency scale.
+        </p>
+        <p>
+          Choose a tone frequency or bank size to explore the response. The demo
+          runs locally in your browser and does not request microphone access.
+        </p>
+      </section>
+
+      <section class="demo-section" id="demo" aria-labelledby="demo-title">
+        <div class="section-title-row">
+          <div>
+            <p class="eyebrow">PORTABLE C++ · WEBASSEMBLY SIMD</p>
+            <h2 id="demo-title">Resonance response</h2>
+          </div>
+          <span class="engine-status"
+            ><span class="engine-dot"></span
+            ><span id="engine-status">Loading WebAssembly…</span></span
+          >
+        </div>
+
+        <div class="controls">
+          <label class="frequency-control" for="tone-frequency">
+            <span class="control-label">Input tone</span>
+            <span class="frequency-readout"
+              ><output id="frequency-value" for="tone-frequency">440 Hz</output
+              ><span class="unit">sine wave</span></span
+            >
+            <input
+              id="tone-frequency"
+              type="range"
+              min="50"
+              max="8500"
+              value="440"
+              step="1"
+              disabled
+            />
+            <span class="range-labels"
+              ><span>50 Hz</span><span>8500 Hz</span></span
+            >
+          </label>
+          <label class="bank-control" for="bank-size">
+            <span class="control-label">Bank</span>
+            <select id="bank-size" disabled>
+              <option value="49">49 resonators</option>
+              <option value="98" selected>98 resonators</option>
+            </select>
+          </label>
+          <button id="analyze" class="analyze-button" type="button" disabled>
+            Analyze tone
+          </button>
+        </div>
+
+        <div class="chart-meta">
+          <span>Level <span class="muted">· relative to peak</span></span
+          ><span id="peak-readout">Run an analysis to see the response</span>
+        </div>
+        <canvas
+          id="response-chart"
+          aria-label="Resonator bank frequency response chart"
+          role="img"
+        ></canvas>
+        <div class="chart-axis">
+          <span>32.7 Hz</span><span>110 Hz</span><span>400 Hz</span
+          ><span>1600 Hz</span><span>8869 Hz</span>
+        </div>
+        <p class="chart-note">
+          The bars show normalized resonator power after one second of input.
+        </p>
+      </section>
+
+      <section class="implementation" id="implementation">
+        <h2>Implementation</h2>
+        <p>
+          The C++ resonator bank is compiled with Emscripten and WebAssembly
+          SIMD. Its resonators are tuned independently and updated in parallel
+          across bins.
+        </p>
+        <p>
+          <a href="https://github.com/alexandrefrancois/Oscillators"
+            >Reference implementations in Swift and C++</a
+          >
+          ·
+          <a
+            href="https://github.com/alexandrefrancois/Oscillators/blob/main/LICENSE"
+            >MIT license</a
+          >
+        </p>
+      </section>
+
+      <footer class="site-footer">
+        <span>Alexandre R.J. François</span>
+        <a href="https://alexandrefrancois.org/Resonate/"
+          >Resonate project page</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

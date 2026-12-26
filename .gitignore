@@ -1,0 +1,40 @@
+# macOS and editor metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*~
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Native and WebAssembly build directories
+/build/
+/cmake-build-*/
+/out/
+/dist/
+
+# C and C++ compiler outputs
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.gcda
+*.gcno
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+
+# Emscripten-generated temporary files
+*.wasm.map
+*.wasm.debug.wasm

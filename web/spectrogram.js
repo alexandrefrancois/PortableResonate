@@ -282,7 +282,6 @@ analysisWorker.onmessage = (event) => {
     statusLabel.textContent = "WebAssembly ready · microphone off";
     microphoneToggle.disabled = false;
     bankSizeSelect.disabled = false;
-    blockSizeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
     document.querySelector("#low-frequency-label").textContent = `${frequencies[0].toFixed(1)} Hz`;
@@ -298,7 +297,6 @@ analysisWorker.onmessage = (event) => {
     if (!wasmReady) {
       microphoneToggle.disabled = true;
       bankSizeSelect.disabled = true;
-      blockSizeSelect.disabled = true;
     }
     if (configured) {
       configured.reject(new Error(message.message));

@@ -76,6 +76,12 @@ select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #c8c5cd; 
 .chart-axis { margin: 0 12px 0 48px; display: flex; justify-content: space-between; color: #77727c; font-size: 11px; }
 .chart-note { margin: 17px 0 0; color: var(--muted); font-size: 12px; }
 
+.spectrogram-plot { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: stretch; }
+.spectrogram-frequency-axis { position: relative; height: 285px; color: #77727c; font-size: 10px; }
+.spectrogram-frequency-tick { position: absolute; right: 7px; transform: translateY(-50%); white-space: nowrap; }
+.spectrogram-frequency-tick--top { transform: none; }
+.spectrogram-frequency-tick--bottom { transform: translateY(-100%); }
+.spectrogram-frequency-tick::after { position: absolute; top: 50%; right: -7px; width: 5px; border-top: 1px solid #aaa5ae; content: ""; }
 #spectrogram-chart { display: block; width: 100%; height: 285px; border-radius: 2px; background: #11101a; }
 .spectrogram-axis { margin: 8px 0 0; display: flex; justify-content: space-between; color: #77727c; font-size: 11px; }
 .spectrogram-time-axis { margin-top: 8px; display: flex; justify-content: space-between; color: #77727c; font-size: 10px; }
@@ -110,6 +116,7 @@ select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #c8c5cd; 
   .engine-status { max-width: 120px; font-size: 11px; }
   #response-chart { height: 240px; }
   #spectrogram-chart { height: 240px; }
+  .spectrogram-frequency-axis { height: 240px; font-size: 9px; }
   .chart-meta { align-items: flex-start; font-size: 11px; }
   #peak-readout { max-width: 58%; }
   .chart-axis { margin-left: 43px; font-size: 9px; }

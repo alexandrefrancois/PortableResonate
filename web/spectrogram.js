@@ -9,6 +9,7 @@ const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
 const blockSizeSelect = document.querySelector("#block-size");
 const readout = document.querySelector("#spectrogram-readout");
+const frequencyAxis = document.querySelector("#spectrogram-frequency-axis");
 const canvas = document.querySelector("#spectrogram-chart");
 const context = canvas.getContext("2d", { alpha: false });
 const analysisWorker = new Worker("./live-worker.js", { type: "module" });
@@ -54,6 +55,36 @@ let captureNode = null;
 let mutedOutput = null;
 let isListening = false;
 let wasmReady = false;
+
+function renderFrequencyAxis(bankFrequencies) {
+  const minimum = bankFrequencies[0];
+  const maximum = bankFrequencies.at(-1);
+  const tickFrequencies = [
+    minimum,
+    ...[50, 100, 250, 500, 1000, 2000, 5000].filter(
+      (frequency) => frequency > minimum && frequency < maximum,
+    ),
+    maximum,
+  ];
+
+  frequencyAxis.replaceChildren();
+  for (const [index, frequency] of tickFrequencies.entries()) {
+    const tick = document.createElement("span");
+    tick.className = "spectrogram-frequency-tick";
+    tick.style.top = `${(Math.log(maximum / frequency) / Math.log(maximum / minimum)) * 100}%`;
+    if (index === 0) tick.classList.add("spectrogram-frequency-tick--bottom");
+    if (index === tickFrequencies.length - 1) {
+      tick.classList.add("spectrogram-frequency-tick--top");
+    }
+    tick.textContent =
+      frequency >= 1000
+        ? `${(frequency / 1000).toFixed(frequency >= 10000 ? 0 : 1)} kHz`
+        : `${frequency.toFixed(frequency < 100 ? 1 : 0)} Hz`;
+    frequencyAxis.append(tick);
+  }
+}
+
+renderFrequencyAxis([LOW_FREQUENCY, HIGH_FREQUENCY]);
 
 function resizeCanvas() {
   const pixelRatio = Number.isFinite(window.devicePixelRatio)
@@ -284,8 +315,7 @@ analysisWorker.onmessage = (event) => {
     bankSizeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
-    document.querySelector("#low-frequency-label").textContent = `${frequencies[0].toFixed(1)} Hz`;
-    document.querySelector("#high-frequency-label").textContent = `${(frequencies.at(-1) / 1000).toFixed(1)} kHz`;
+    renderFrequencyAxis(frequencies);
     if (configured) {
       configured.resolve();
       configured = null;

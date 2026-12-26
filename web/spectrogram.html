@@ -15,13 +15,19 @@
     <header class="site-header">
       <div class="site-header-inner">
         <a class="site-name" href="https://alexandrefrancois.org/">ARJF</a>
-        <a class="academia-link" href="https://alexandrefrancois.org/academia/">Academia</a>
+        <a class="academia-link" href="https://alexandrefrancois.org/academia/"
+          >Academia</a
+        >
       </div>
     </header>
 
     <main class="page">
       <section class="project-hero" id="top" aria-labelledby="page-title">
-        <img class="project-logo" src="assets/resonate-logo.png" alt="Resonate circular spiral logo" />
+        <img
+          class="project-logo"
+          src="assets/resonate-logo.png"
+          alt="Resonate circular spiral logo"
+        />
         <div class="project-intro">
           <h1 id="page-title">Resonate</h1>
           <p>
@@ -41,13 +47,18 @@
       <section class="overview">
         <h2>Live frequency over time</h2>
         <p>
-          See how microphone input changes across the Resonate bank’s logarithmic
-          frequency scale. Brighter colors indicate stronger resonator response.
-          Audio is analyzed locally in your browser and is not recorded or uploaded.
+          See how microphone input changes across the Resonate bank’s
+          logarithmic frequency scale. Brighter colors indicate stronger
+          resonator response. Audio is analyzed locally in your browser and is
+          not recorded or uploaded.
         </p>
       </section>
 
-      <section class="demo-section" id="spectrogram" aria-labelledby="spectrogram-title">
+      <section
+        class="demo-section"
+        id="spectrogram"
+        aria-labelledby="spectrogram-title"
+      >
         <div class="section-title-row">
           <div>
             <p class="eyebrow">LIVE AUDIO · WEBASSEMBLY</p>
@@ -76,24 +87,33 @@
               <option value="512">512 samples</option>
             </select>
           </label>
-          <button id="microphone-toggle" class="analyze-button" type="button" disabled>
+          <button
+            id="microphone-toggle"
+            class="analyze-button"
+            type="button"
+            disabled
+          >
             Start microphone
           </button>
         </div>
 
         <div class="chart-meta">
           <span>Frequency <span class="muted">· logarithmic scale</span></span>
-          <span id="spectrogram-readout">Start the microphone to see live audio</span>
+          <span id="spectrogram-readout"
+            >Start the microphone to see live audio</span
+          >
         </div>
-        <canvas
-          id="spectrogram-chart"
-          aria-label="Live logarithmic frequency spectrogram of microphone audio, with time moving from right to left"
-          role="img"
-        ></canvas>
-        <div class="spectrogram-axis" aria-hidden="true">
-          <span id="low-frequency-label">32.7 Hz</span>
-          <span>110 Hz</span><span>400 Hz</span><span>1.6 kHz</span>
-          <span id="high-frequency-label">8.9 kHz</span>
+        <div class="spectrogram-plot">
+          <div
+            id="spectrogram-frequency-axis"
+            class="spectrogram-frequency-axis"
+            aria-hidden="true"
+          ></div>
+          <canvas
+            id="spectrogram-chart"
+            aria-label="Live logarithmic frequency spectrogram of microphone audio, with time moving from right to left"
+            role="img"
+          ></canvas>
         </div>
         <div class="spectrogram-time-axis" aria-hidden="true">
           <span>Older audio</span><span>Time</span><span>Now</span>
@@ -104,14 +124,16 @@
           <span>Higher response</span>
         </div>
         <p class="chart-note">
-          New audio appears at the right and moves left. Microphone access starts
-          only when you press the button.
+          New audio appears at the right and moves left. Microphone access
+          starts only when you press the button.
         </p>
       </section>
 
       <footer class="site-footer">
         <span>Alexandre R.J. François</span>
-        <a href="https://alexandrefrancois.org/Resonate/">Resonate project page</a>
+        <a href="https://alexandrefrancois.org/Resonate/"
+          >Resonate project page</a
+        >
       </footer>
     </main>
   </body>

@@ -41,6 +41,7 @@
       <nav class="section-nav" aria-label="Page sections">
         <a href="index.html">Simple demo</a>
         <a href="#live-analysis">Live microphone demo</a>
+        <a href="spectrogram.html">Live spectrogram</a>
       </nav>
 
       <section class="overview" id="overview">
@@ -76,6 +77,15 @@
               <option value="98" selected>98 resonators</option>
             </select>
           </label>
+          <label class="block-control" for="block-size">
+            <span class="control-label">Block size</span>
+            <select id="block-size">
+              <option value="64">64 samples</option>
+              <option value="128">128 samples</option>
+              <option value="256" selected>256 samples</option>
+              <option value="512">512 samples</option>
+            </select>
+          </label>
           <button
             id="microphone-toggle"
             class="analyze-button"
@@ -102,8 +112,10 @@
           ><span>1600 Hz</span><span>8869 Hz</span>
         </div>
         <p class="chart-note">
-          The chart updates from successive 64-sample audio blocks. Microphone
-          access starts only when you press the button.
+          The chart updates from successive audio blocks at the selected block
+          size. It requests mono capture and processes one input channel; left
+          and right are not analyzed separately. Microphone access starts only
+          when you press the button.
         </p>
       </section>
 

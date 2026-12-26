@@ -4,12 +4,14 @@ const HIGH_FREQUENCY = 8868.97656;
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
+const blockSizeSelect = document.querySelector("#block-size");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
 const context = canvas.getContext("2d");
 
 const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 let selectedBinCount = Number(bankSizeSelect.value);
+let selectedBlockSize = Number(blockSizeSelect.value);
 let frequencies = new Float32Array(0);
 let latestPower = null;
 let pendingAnimation = 0;
@@ -172,6 +174,7 @@ async function startMicrophone() {
         numberOfOutputs: 1,
         outputChannelCount: [1],
         channelCount: 1,
+        processorOptions: { blockSize: selectedBlockSize },
       },
     );
     mutedOutput = audioContext.createGain();
@@ -248,6 +251,14 @@ bankSizeSelect.addEventListener("change", async () => {
   } finally {
     bankSizeSelect.disabled = false;
   }
+});
+
+blockSizeSelect.addEventListener("change", () => {
+  selectedBlockSize = Number(blockSizeSelect.value);
+  captureNode?.port.postMessage({
+    type: "set-block-size",
+    blockSize: selectedBlockSize,
+  });
 });
 
 analysisWorker.onmessage = (event) => {

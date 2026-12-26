@@ -1,9 +1,20 @@
-const BLOCK_SIZE = 64; // 512;
+const BLOCK_SIZES = [64, 128, 256, 512];
 
 class ResonateMicrophoneCapture extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
-    this.samples = new Float32Array(BLOCK_SIZE);
+    this.setBlockSize(options?.processorOptions?.blockSize ?? 128);
+    this.port.onmessage = (event) => {
+      if (event.data.type === "set-block-size") {
+        this.setBlockSize(event.data.blockSize);
+      }
+    };
+  }
+
+  setBlockSize(blockSize) {
+    if (!BLOCK_SIZES.includes(blockSize)) return;
+    this.blockSize = blockSize;
+    this.samples = new Float32Array(blockSize);
     this.offset = 0;
   }
 
@@ -16,7 +27,7 @@ class ResonateMicrophoneCapture extends AudioWorkletProcessor {
       let sourceIndex = 0;
       while (sourceIndex < input.length) {
         const copied = Math.min(
-          BLOCK_SIZE - this.offset,
+          this.blockSize - this.offset,
           input.length - sourceIndex,
         );
         this.samples.set(
@@ -26,9 +37,9 @@ class ResonateMicrophoneCapture extends AudioWorkletProcessor {
         this.offset += copied;
         sourceIndex += copied;
 
-        if (this.offset === BLOCK_SIZE) {
+        if (this.offset === this.blockSize) {
           const completeBlock = this.samples;
-          this.samples = new Float32Array(BLOCK_SIZE);
+          this.samples = new Float32Array(this.blockSize);
           this.offset = 0;
           this.port.postMessage(
             { type: "samples", buffer: completeBlock.buffer },

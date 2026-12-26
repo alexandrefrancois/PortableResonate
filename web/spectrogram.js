@@ -7,12 +7,14 @@ const MAX_CANVAS_HEIGHT = 1024;
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
+const blockSizeSelect = document.querySelector("#block-size");
 const readout = document.querySelector("#spectrogram-readout");
 const canvas = document.querySelector("#spectrogram-chart");
 const context = canvas.getContext("2d", { alpha: false });
 const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 
 let selectedBinCount = Number(bankSizeSelect.value);
+let selectedBlockSize = Number(blockSizeSelect.value);
 let frequencies = new Float32Array(0);
 const historyCanvas = document.createElement("canvas");
 const historyContext = historyCanvas.getContext("2d", { alpha: false });
@@ -190,6 +192,7 @@ async function startMicrophone() {
       numberOfOutputs: 1,
       outputChannelCount: [1],
       channelCount: 1,
+      processorOptions: { blockSize: selectedBlockSize },
     });
     mutedOutput = audioContext.createGain();
     mutedOutput.gain.value = 0;
@@ -264,6 +267,14 @@ bankSizeSelect.addEventListener("change", async () => {
   }
 });
 
+blockSizeSelect.addEventListener("change", () => {
+  selectedBlockSize = Number(blockSizeSelect.value);
+  captureNode?.port.postMessage({
+    type: "set-block-size",
+    blockSize: selectedBlockSize,
+  });
+});
+
 analysisWorker.onmessage = (event) => {
   const message = event.data;
   if (message.type === "module-ready") {
@@ -271,6 +282,7 @@ analysisWorker.onmessage = (event) => {
     statusLabel.textContent = "WebAssembly ready · microphone off";
     microphoneToggle.disabled = false;
     bankSizeSelect.disabled = false;
+    blockSizeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
     document.querySelector("#low-frequency-label").textContent = `${frequencies[0].toFixed(1)} Hz`;
@@ -286,6 +298,7 @@ analysisWorker.onmessage = (event) => {
     if (!wasmReady) {
       microphoneToggle.disabled = true;
       bankSizeSelect.disabled = true;
+      blockSizeSelect.disabled = true;
     }
     if (configured) {
       configured.reject(new Error(message.message));

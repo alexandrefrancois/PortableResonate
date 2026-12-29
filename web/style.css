@@ -73,6 +73,7 @@ select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #c8c5cd; 
 .muted { color: #8c8790; }
 #peak-readout { color: var(--purple); font-size: 11px; text-align: right; text-transform: none; }
 #response-chart { display: block; width: 100%; height: 285px; }
+#response-chart.tracking-chart { height: 380px; }
 .chart-axis { margin: 0 12px 0 48px; display: flex; justify-content: space-between; color: #77727c; font-size: 11px; }
 .chart-note { margin: 17px 0 0; color: var(--muted); font-size: 12px; }
 
@@ -115,6 +116,7 @@ select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #c8c5cd; 
   .section-title-row h2 { font-size: 22px; }
   .engine-status { max-width: 120px; font-size: 11px; }
   #response-chart { height: 240px; }
+  #response-chart.tracking-chart { height: 340px; }
   #spectrogram-chart { height: 240px; }
   .spectrogram-frequency-axis { height: 240px; font-size: 9px; }
   .chart-meta { align-items: flex-start; font-size: 11px; }

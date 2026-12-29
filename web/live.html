@@ -123,7 +123,10 @@
           Each bar shows power divided by the exponentially smoothed bank peak,
           clipped to 0–1; the plot scale runs from 0 to 1.1. Bars are positioned
           at each resonator’s current resonant frequency, so tracking resonators
-          may overlap as they follow the same input. The chart updates from
+          may overlap as they follow the same input. In tracking mode, the band
+          below the power scale connects every resonator’s natural frequency to
+          its current tracked frequency; converging connectors share an endpoint.
+          The chart updates from
           successive audio blocks at the selected block size. It requests mono
           capture and processes one input channel; left and right are not
           analyzed separately. Microphone access starts only when you press the

@@ -1,11 +1,12 @@
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
-const TRACKING_DISPLAY_LOW_FREQUENCY = 20;
-const TRACKING_DISPLAY_HIGH_FREQUENCY = 20000;
+const DISPLAY_LOW_FREQUENCY = 20;
+const DISPLAY_HIGH_FREQUENCY = 20000;
 const POWER_TIME_CONSTANT_SECONDS = 1;
 const DB_RANGE = 40;
 const MAX_CANVAS_WIDTH = 2048;
 const MAX_CANVAS_HEIGHT = 1024;
+const HISTORY_COLUMNS_PER_DISPLAY_PIXEL = 1;
 
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
@@ -296,16 +297,10 @@ let isListening = false;
 let wasmReady = false;
 
 function displayFrequencyRange() {
-  if (selectedTracking) {
-    const nyquist = analysisSampleRate > 0 ? analysisSampleRate / 2 : Infinity;
-    return {
-      minimum: TRACKING_DISPLAY_LOW_FREQUENCY,
-      maximum: Math.min(TRACKING_DISPLAY_HIGH_FREQUENCY, nyquist),
-    };
-  }
+  const nyquist = analysisSampleRate > 0 ? analysisSampleRate / 2 : Infinity;
   return {
-    minimum: frequencies[0] ?? LOW_FREQUENCY,
-    maximum: frequencies.at(-1) ?? HIGH_FREQUENCY,
+    minimum: DISPLAY_LOW_FREQUENCY,
+    maximum: Math.min(DISPLAY_HIGH_FREQUENCY, nyquist),
   };
 }
 
@@ -347,7 +342,10 @@ function resizeCanvas() {
   const displayHeight = Number.isFinite(bounds.height) ? Math.max(1, bounds.height) : 285;
   const width = Math.min(MAX_CANVAS_WIDTH, Math.max(1, Math.floor(displayWidth * pixelRatio)));
   const height = Math.min(MAX_CANVAS_HEIGHT, Math.max(1, Math.floor(displayHeight * pixelRatio)));
-  const historyWidth = Math.min(MAX_CANVAS_WIDTH, Math.max(1, Math.floor(displayWidth)));
+  const historyWidth = Math.min(
+    MAX_CANVAS_WIDTH,
+    Math.max(1, Math.floor(displayWidth * HISTORY_COLUMNS_PER_DISPLAY_PIXEL)),
+  );
   if (
     canvas.width === width &&
     canvas.height === height &&
@@ -390,19 +388,20 @@ function addColumn(power, trackedFrequencies = null, bankSmoothedPeakPower, samp
   if (!isListening || analysisSampleRate <= 0) return;
 
   const linePower = new Float32Array(power.length);
-  if (trackedFrequencies && trackedFrequencies.length === power.length) {
+  const columnFrequencies = trackedFrequencies ?? frequencies;
+  if (columnFrequencies.length === power.length) {
     const { minimum, maximum } = displayFrequencyRange();
     const logRange = Math.log(maximum / minimum);
     for (let i = 0; i < power.length; i += 1) {
-      const trackedFrequency = Math.max(
+      const frequency = Math.max(
         minimum,
-        Math.min(maximum, trackedFrequencies[i]),
+        Math.min(maximum, columnFrequencies[i]),
       );
       const line = Math.max(
         0,
         Math.min(
           power.length - 1,
-          Math.round((Math.log(trackedFrequency / minimum) / logRange) * (power.length - 1)),
+          Math.round((Math.log(frequency / minimum) / logRange) * (power.length - 1)),
         ),
       );
       if (power[i] > linePower[line]) linePower[line] = power[i];
@@ -629,7 +628,7 @@ bankSizeSelect.addEventListener("change", async () => {
 });
 
 modeSelect.addEventListener("change", async () => {
-  selectedTracking = modeSelect.value === "tracking";
+  selectedTracking = modeSelect.checked;
   renderFrequencyAxis();
   smoothedMaxPower = 0;
   if (!isListening || !audioContext) {

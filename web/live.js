@@ -44,7 +44,7 @@ function frequencyToX(frequency, left, plotWidth) {
 }
 
 function drawChart(power) {
-  const tracking = modeSelect.value === "tracking";
+  const tracking = modeSelect.checked;
   canvas.classList.toggle("tracking-chart", tracking);
   const pixelRatio = window.devicePixelRatio || 1;
   const bounds = canvas.getBoundingClientRect();
@@ -137,7 +137,7 @@ function drawChart(power) {
 }
 
 function drawTrackingConnectors(left, right, plotBottom, height, plotWidth) {
-  if (modeSelect.value !== "tracking") return;
+  if (!modeSelect.checked) return;
 
   const bandTop = plotBottom + 8;
   const connectorTop = bandTop + 20;
@@ -154,7 +154,7 @@ function drawTrackingConnectors(left, right, plotBottom, height, plotWidth) {
   context.font = "10px Arial, Helvetica, sans-serif";
   context.textAlign = "left";
   context.textBaseline = "middle";
-  context.fillText("Natural frequency → tracked frequency", left, bandTop + 10);
+  context.fillText("Natural frequency → tracked frequency", left, naturalY + 12);
 
   if (!frequencies.length || !latestResonantFrequencies) return;
   const count = Math.min(frequencies.length, latestResonantFrequencies.length);
@@ -247,7 +247,7 @@ async function startMicrophone() {
     await configureWorker(
       audioContext.sampleRate,
       selectedBinCount,
-      modeSelect.value === "tracking",
+      modeSelect.checked,
     );
     await audioContext.audioWorklet.addModule("./live-worklet.js");
 
@@ -332,7 +332,7 @@ bankSizeSelect.addEventListener("change", async () => {
     await configureWorker(
       audioContext.sampleRate,
       selectedBinCount,
-      modeSelect.value === "tracking",
+      modeSelect.checked,
     );
     latestPower = null;
     latestResonantFrequencies = null;
@@ -358,7 +358,7 @@ modeSelect.addEventListener("change", async () => {
     await configureWorker(
       audioContext.sampleRate,
       selectedBinCount,
-      modeSelect.value === "tracking",
+      modeSelect.checked,
     );
     latestPower = null;
     latestResonantFrequencies = null;

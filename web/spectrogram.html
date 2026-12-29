@@ -48,9 +48,9 @@
         <h2>Live frequency over time</h2>
         <p>
           See how microphone input changes across the Resonate bank’s
-          logarithmic frequency scale. Brighter colors indicate stronger
-          resonator response. Audio is analyzed locally in your browser and is
-          not recorded or uploaded.
+          logarithmic frequency scale in fixed-frequency or frequency-tracking
+          mode. Brighter colors indicate stronger resonator response. Audio is
+          analyzed locally in your browser and is not recorded or uploaded.
         </p>
       </section>
 
@@ -76,6 +76,13 @@
             <select id="bank-size" disabled>
               <option value="49">49 resonators</option>
               <option value="98" selected>98 resonators</option>
+            </select>
+          </label>
+          <label class="bank-control" for="bank-mode">
+            <span class="control-label">Mode</span>
+            <select id="bank-mode" disabled>
+              <option value="fixed" selected>Fixed frequency</option>
+              <option value="tracking">Frequency tracking</option>
             </select>
           </label>
           <label class="block-control" for="block-size">
@@ -121,10 +128,12 @@
           <span>Higher response</span>
         </div>
         <p class="chart-note">
-          New audio appears at the right and moves left. Microphone access
-          starts only when you press the button. It requests mono capture and
-          processes one input channel; left and right are not analyzed
-          separately.
+          New audio appears at the right and moves left. In frequency-tracking
+          mode, resonator values are merged into the tracked-frequency line;
+          when several resonators map to one line, the strongest value is kept.
+          Microphone access starts only when you press the button. It requests
+          mono capture and processes one input channel; left and right are not
+          analyzed separately.
         </p>
       </section>
 

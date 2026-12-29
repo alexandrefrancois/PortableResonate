@@ -30,7 +30,7 @@ function alphaForFrequency(frequency, sampleRate) {
   return 1 - Math.exp(-frequency / (sampleRate * Math.log10(1 + frequency)));
 }
 
-function configureBank(sampleRate, requestedCount, tracking) {
+function configureBank(sampleRate, requestedCount, tracking, thresholdDb = -60) {
   releaseBank();
   binCount = requestedCount;
   bankIsTracking = tracking === true;
@@ -75,7 +75,7 @@ function configureBank(sampleRate, requestedCount, tracking) {
       gammaPointer,
       binCount,
       sampleRate,
-      -60,
+      thresholdDb,
       powerReferenceAlpha,
       1024,
     );
@@ -114,6 +114,7 @@ self.onmessage = async (event) => {
         message.sampleRate,
         message.binCount,
         message.tracking,
+        message.thresholdDb,
       );
       self.postMessage(
         {

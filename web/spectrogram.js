@@ -506,9 +506,9 @@ function requestDraw() {
   });
 }
 
-function configureWorker(sampleRate, binCount, tracking) {
+function configureWorker(sampleRate, binCount, tracking, preserveHistory = false) {
   return new Promise((resolve, reject) => {
-    configured = { resolve, reject };
+    configured = { resolve, reject, preserveHistory };
     analysisWorker.postMessage({
       type: "configure",
       sampleRate,
@@ -631,14 +631,14 @@ bankSizeSelect.addEventListener("change", async () => {
 modeSelect.addEventListener("change", async () => {
   selectedTracking = modeSelect.value === "tracking";
   renderFrequencyAxis();
-  clearHistory();
+  smoothedMaxPower = 0;
   if (!isListening || !audioContext) {
     requestDraw();
     return;
   }
   modeSelect.disabled = true;
   try {
-    await configureWorker(audioContext.sampleRate, selectedBinCount, selectedTracking);
+    await configureWorker(audioContext.sampleRate, selectedBinCount, selectedTracking, true);
     resizeCanvas();
     requestDraw();
   } catch (error) {
@@ -667,7 +667,7 @@ analysisWorker.onmessage = (event) => {
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
     analysisSampleRate = message.sampleRate;
-    clearHistory();
+    if (!configured?.preserveHistory) clearHistory();
     renderFrequencyAxis();
     if (configured) {
       configured.resolve();

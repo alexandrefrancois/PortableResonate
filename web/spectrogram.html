@@ -71,18 +71,19 @@
         </div>
 
         <div class="live-controls">
+          <button
+            id="microphone-toggle"
+            class="analyze-button"
+            type="button"
+            disabled
+          >
+            Start microphone
+          </button>
           <label class="bank-control" for="bank-size">
             <span class="control-label">Bank</span>
             <select id="bank-size" disabled>
               <option value="49">49 resonators</option>
               <option value="98" selected>98 resonators</option>
-            </select>
-          </label>
-          <label class="bank-control" for="bank-mode">
-            <span class="control-label">Mode</span>
-            <select id="bank-mode" disabled>
-              <option value="fixed" selected>Fixed frequency</option>
-              <option value="tracking">Frequency tracking</option>
             </select>
           </label>
           <label class="block-control" for="block-size">
@@ -94,14 +95,20 @@
               <option value="512">512 samples</option>
             </select>
           </label>
-          <button
-            id="microphone-toggle"
-            class="analyze-button"
-            type="button"
-            disabled
-          >
-            Start microphone
-          </button>
+          <label class="mode-control" for="bank-mode">
+            <span class="control-label">Mode</span>
+            <span class="mode-toggle">
+              <span>Fixed</span>
+              <input
+                id="bank-mode"
+                type="checkbox"
+                role="switch"
+                aria-label="Frequency tracking mode"
+                disabled
+              />
+              <span>Tracking</span>
+            </span>
+          </label>
         </div>
 
         <div class="chart-meta">

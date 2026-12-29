@@ -2,6 +2,7 @@ const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
 const POWER_SMOOTHING_TIME_SECONDS = 1.0;
 const POWER_PLOT_MAX = 1.1;
+const TRACKING_BAND_HEIGHT = 104;
 
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
@@ -43,6 +44,8 @@ function frequencyToX(frequency, left, plotWidth) {
 }
 
 function drawChart(power) {
+  const tracking = modeSelect.checked;
+  canvas.classList.toggle("tracking-chart", tracking);
   const pixelRatio = window.devicePixelRatio || 1;
   const bounds = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.floor(bounds.width * pixelRatio));
@@ -54,7 +57,7 @@ function drawChart(power) {
   const left = 42;
   const right = width - 12;
   const top = 10;
-  const bottom = height - 14;
+  const bottom = height - (tracking ? TRACKING_BAND_HEIGHT : 14);
   const plotWidth = right - left;
   const plotHeight = bottom - top;
 
@@ -82,6 +85,7 @@ function drawChart(power) {
       left + plotWidth / 2,
       top + plotHeight / 2,
     );
+    drawTrackingConnectors(left, right, bottom, height, plotWidth);
     return;
   }
 
@@ -124,11 +128,52 @@ function drawChart(power) {
   context.lineTo(markerX, bottom);
   context.stroke();
   context.setLineDash([]);
+  drawTrackingConnectors(left, right, bottom, height, plotWidth);
   const frequencyReadout = latestResonantFrequencies
     ? `Natural ${naturalFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
     : `Frequency ${naturalFrequency.toFixed(1)} Hz`;
   const normalizedPeak = Math.min(1, maxPower / normalizationPower);
   peakReadout.textContent = `Peak ${frequencyReadout} · normalized power ${normalizedPeak.toFixed(2)}`;
+}
+
+function drawTrackingConnectors(left, right, plotBottom, height, plotWidth) {
+  if (!modeSelect.checked) return;
+
+  const bandTop = plotBottom + 8;
+  const connectorTop = bandTop + 20;
+  const connectorHeight = Math.max(1, height - connectorTop - 5);
+  const naturalY = connectorTop + connectorHeight / 2;
+  context.strokeStyle = "#e5e1e9";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(left, bandTop);
+  context.lineTo(right, bandTop);
+  context.stroke();
+
+  context.fillStyle = "#79727f";
+  context.font = "10px Arial, Helvetica, sans-serif";
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText("Natural frequency → tracked frequency", left, naturalY + 12);
+
+  if (!frequencies.length || !latestResonantFrequencies) return;
+  const count = Math.min(frequencies.length, latestResonantFrequencies.length);
+  for (let i = 0; i < count; i += 1) {
+    const naturalX = frequencyToX(frequencies[i], left, plotWidth);
+    const trackedX = frequencyToX(latestResonantFrequencies[i], left, plotWidth);
+    context.globalAlpha = 0.24;
+    context.strokeStyle = "#8a70a8";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(naturalX, naturalY);
+    context.lineTo(trackedX, plotBottom);
+    context.stroke();
+    context.globalAlpha = 0.75;
+    context.fillStyle = "#563080";
+    context.fillRect(naturalX - 1, naturalY - 1, 2, 2);
+    context.fillRect(trackedX - 1, plotBottom - 1, 2, 2);
+  }
+  context.globalAlpha = 1;
 }
 
 function updateSmoothedPeakPower(power, sampleCount) {
@@ -202,7 +247,7 @@ async function startMicrophone() {
     await configureWorker(
       audioContext.sampleRate,
       selectedBinCount,
-      modeSelect.value === "tracking",
+      modeSelect.checked,
     );
     await audioContext.audioWorklet.addModule("./live-worklet.js");
 
@@ -287,7 +332,7 @@ bankSizeSelect.addEventListener("change", async () => {
     await configureWorker(
       audioContext.sampleRate,
       selectedBinCount,
-      modeSelect.value === "tracking",
+      modeSelect.checked,
     );
     latestPower = null;
     latestResonantFrequencies = null;
@@ -313,7 +358,7 @@ modeSelect.addEventListener("change", async () => {
     await configureWorker(
       audioContext.sampleRate,
       selectedBinCount,
-      modeSelect.value === "tracking",
+      modeSelect.checked,
     );
     latestPower = null;
     latestResonantFrequencies = null;

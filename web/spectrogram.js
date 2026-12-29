@@ -1,5 +1,7 @@
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
+const TRACKING_DISPLAY_LOW_FREQUENCY = 20;
+const TRACKING_DISPLAY_HIGH_FREQUENCY = 20000;
 const POWER_TIME_CONSTANT_SECONDS = 1;
 const DB_RANGE = 40;
 const MAX_CANVAS_WIDTH = 2048;
@@ -293,9 +295,22 @@ let mutedOutput = null;
 let isListening = false;
 let wasmReady = false;
 
-function renderFrequencyAxis(bankFrequencies) {
-  const minimum = bankFrequencies[0];
-  const maximum = bankFrequencies.at(-1);
+function displayFrequencyRange() {
+  if (selectedTracking) {
+    const nyquist = analysisSampleRate > 0 ? analysisSampleRate / 2 : Infinity;
+    return {
+      minimum: TRACKING_DISPLAY_LOW_FREQUENCY,
+      maximum: Math.min(TRACKING_DISPLAY_HIGH_FREQUENCY, nyquist),
+    };
+  }
+  return {
+    minimum: frequencies[0] ?? LOW_FREQUENCY,
+    maximum: frequencies.at(-1) ?? HIGH_FREQUENCY,
+  };
+}
+
+function renderFrequencyAxis() {
+  const { minimum, maximum } = displayFrequencyRange();
   const tickFrequencies = [
     minimum,
     ...[50, 100, 250, 500, 1000, 2000, 5000].filter(
@@ -321,7 +336,7 @@ function renderFrequencyAxis(bankFrequencies) {
   }
 }
 
-renderFrequencyAxis([LOW_FREQUENCY, HIGH_FREQUENCY]);
+renderFrequencyAxis();
 
 function resizeCanvas() {
   const pixelRatio = Number.isFinite(window.devicePixelRatio)
@@ -376,8 +391,7 @@ function addColumn(power, trackedFrequencies = null, bankSmoothedPeakPower, samp
 
   const linePower = new Float32Array(power.length);
   if (trackedFrequencies && trackedFrequencies.length === power.length) {
-    const minimum = frequencies[0];
-    const maximum = frequencies[frequencies.length - 1];
+    const { minimum, maximum } = displayFrequencyRange();
     const logRange = Math.log(maximum / minimum);
     for (let i = 0; i < power.length; i += 1) {
       const trackedFrequency = Math.max(
@@ -616,6 +630,7 @@ bankSizeSelect.addEventListener("change", async () => {
 
 modeSelect.addEventListener("change", async () => {
   selectedTracking = modeSelect.value === "tracking";
+  renderFrequencyAxis();
   clearHistory();
   if (!isListening || !audioContext) {
     requestDraw();
@@ -653,7 +668,7 @@ analysisWorker.onmessage = (event) => {
     frequencies = new Float32Array(message.frequencies);
     analysisSampleRate = message.sampleRate;
     clearHistory();
-    renderFrequencyAxis(frequencies);
+    renderFrequencyAxis();
     if (configured) {
       configured.resolve();
       configured = null;

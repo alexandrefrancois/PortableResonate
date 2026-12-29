@@ -105,7 +105,7 @@
         </div>
 
         <div class="chart-meta">
-          <span>Level <span class="muted">· relative to peak</span></span
+          <span>Normalized power <span class="muted">· power / smoothed peak</span></span
           ><span id="peak-readout"
             >Start the microphone to see live response</span
           >
@@ -120,12 +120,14 @@
           ><span>1600 Hz</span><span>8869 Hz</span>
         </div>
         <p class="chart-note">
-          Bars are positioned at each resonator’s current resonant frequency;
-          tracking resonators may overlap as they follow the same input. The
-          chart updates from successive audio blocks at the selected block size.
-          It requests mono capture and processes one input channel; left and
-          right are not analyzed separately. Microphone access starts only when
-          you press the button.
+          Each bar shows power divided by the exponentially smoothed bank peak,
+          clipped to 0–1; the plot scale runs from 0 to 1.1. Bars are positioned
+          at each resonator’s current resonant frequency, so tracking resonators
+          may overlap as they follow the same input. The chart updates from
+          successive audio blocks at the selected block size. It requests mono
+          capture and processes one input channel; left and right are not
+          analyzed separately. Microphone access starts only when you press the
+          button.
         </p>
       </section>
 

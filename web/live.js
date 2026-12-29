@@ -1,5 +1,7 @@
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
+const POWER_SMOOTHING_TIME_SECONDS = 1.0;
+const POWER_PLOT_MAX = 1.1;
 
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
@@ -16,6 +18,8 @@ let selectedBlockSize = Number(blockSizeSelect.value);
 let frequencies = new Float32Array(0);
 let latestResonantFrequencies = null;
 let latestPower = null;
+let smoothedPeakPower = 0;
+let analysisSampleRate = 48000;
 let pendingAnimation = 0;
 let configured = null;
 let audioContext = null;
@@ -58,8 +62,8 @@ function drawChart(power) {
   context.font = "11px Arial, Helvetica, sans-serif";
   context.textAlign = "right";
   context.textBaseline = "middle";
-  for (const db of [0, -12, -24, -36, -48]) {
-    const y = top + ((0 - db) / 48) * plotHeight;
+  for (const value of [0, 0.25, 0.5, 0.75, 1, 1.1]) {
+    const y = bottom - (value / POWER_PLOT_MAX) * plotHeight;
     context.strokeStyle = "#e5e1e9";
     context.lineWidth = 1;
     context.beginPath();
@@ -67,7 +71,7 @@ function drawChart(power) {
     context.lineTo(right, y);
     context.stroke();
     context.fillStyle = "#79727f";
-    context.fillText(`${db} dB`, left - 9, y);
+    context.fillText(value.toFixed(value % 1 === 0 ? 1 : 2), left - 9, y);
   }
 
   if (!power || !power.length) {
@@ -89,17 +93,15 @@ function drawChart(power) {
       peakIndex = i;
     }
   }
-  maxPower = 0.0001;
+  const normalizationPower = Math.max(smoothedPeakPower, 1e-20);
 
   const barWidth = Math.max(1, plotWidth / power.length - 1);
   for (let i = 0; i < power.length; i += 1) {
-    // const db = Math.max(
-    //   -48,
-    //   10 * Math.log10(Math.max(power[i], 1e-20) / Math.max(maxPower, 1e-20)),
-    // );
-    // const barHeight = ((db + 48) / 48) * plotHeight;
-
-    const barHeight = maxPower > 0 ? (power[i] / maxPower) * plotHeight : 0;
+    const normalizedPower = Math.max(
+      0,
+      Math.min(1, power[i] / normalizationPower),
+    );
+    const barHeight = (normalizedPower / POWER_PLOT_MAX) * plotHeight;
 
     const frequency = latestResonantFrequencies
       ? latestResonantFrequencies[i]
@@ -125,7 +127,19 @@ function drawChart(power) {
   const frequencyReadout = latestResonantFrequencies
     ? `Natural ${naturalFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
     : `Frequency ${naturalFrequency.toFixed(1)} Hz`;
-  peakReadout.textContent = `Peak ${frequencyReadout} · power ${maxPower.toExponential(2)}`;
+  const normalizedPeak = Math.min(1, maxPower / normalizationPower);
+  peakReadout.textContent = `Peak ${frequencyReadout} · normalized power ${normalizedPeak.toFixed(2)}`;
+}
+
+function updateSmoothedPeakPower(power, sampleCount) {
+  let framePeak = 0;
+  for (let i = 0; i < power.length; i += 1) {
+    if (Number.isFinite(power[i]) && power[i] > framePeak) framePeak = power[i];
+  }
+  const frameDuration = (sampleCount || selectedBlockSize) / analysisSampleRate;
+  const smoothing = 1 - Math.exp(-frameDuration / POWER_SMOOTHING_TIME_SECONDS);
+  smoothedPeakPower += smoothing * (framePeak - smoothedPeakPower);
+  smoothedPeakPower = Math.max(1e-10, Math.min(0.25, smoothedPeakPower));
 }
 
 function requestDraw() {
@@ -330,6 +344,8 @@ analysisWorker.onmessage = (event) => {
     modeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
+    analysisSampleRate = message.sampleRate;
+    smoothedPeakPower = 1e-4;
     latestResonantFrequencies = null;
     setAxisLabels(frequencies[frequencies.length - 1]);
     if (configured) {
@@ -338,6 +354,9 @@ analysisWorker.onmessage = (event) => {
     }
   } else if (message.type === "spectrum") {
     latestPower = new Float32Array(message.power);
+    if (Number.isFinite(message.smoothedPeakPower))
+      smoothedPeakPower = message.smoothedPeakPower;
+    else updateSmoothedPeakPower(latestPower, message.sampleCount);
     latestResonantFrequencies = message.frequencies
       ? new Float32Array(message.frequencies)
       : null;

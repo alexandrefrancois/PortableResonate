@@ -67,6 +67,7 @@ function configureBank(sampleRate, requestedCount, tracking) {
   module.HEAPF32.set(betas, betaPointer >>> 2);
   if (tracking) {
     module.HEAPF32.set(gammas, gammaPointer >>> 2);
+    const powerReferenceAlpha = 1 - Math.exp(-1 / sampleRate);
     bank = module._trb_create(
       frequencyPointer,
       alphaPointer,
@@ -75,7 +76,7 @@ function configureBank(sampleRate, requestedCount, tracking) {
       binCount,
       sampleRate,
       -60,
-      0.01,
+      powerReferenceAlpha,
       1024,
     );
   } else {
@@ -172,7 +173,13 @@ self.onmessage = async (event) => {
         outputPointer >>> 2,
         (outputPointer >>> 2) + binCount,
       );
-      const response = { type: "spectrum", power: power.buffer };
+      const response = {
+        type: "spectrum",
+        power: power.buffer,
+        sampleCount: samples.length,
+      };
+      if (bankIsTracking)
+        response.smoothedPeakPower = module._trb_smoothed_peak_power(bank);
       const transfers = [power.buffer];
       if (trackedFrequencies) {
         response.frequencies = trackedFrequencies.buffer;
@@ -198,6 +205,7 @@ try {
     typeof module._trb_reset !== "function" ||
     typeof module._trb_process_block !== "function" ||
     typeof module._trb_copy_frequencies !== "function" ||
+    typeof module._trb_smoothed_peak_power !== "function" ||
     typeof module._wasm_alloc_f32 !== "function" ||
     typeof module._wasm_free !== "function"
   ) {

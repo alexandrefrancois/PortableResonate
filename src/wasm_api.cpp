@@ -135,6 +135,11 @@ int trb_copy_frequencies(void* handle, float* output, std::size_t output_capacit
     return 0;
 }
 
+float trb_smoothed_peak_power(void* handle) {
+    const TrackingBank* bank = as_tracking_bank(handle);
+    return bank ? bank->smoothed_peak_power() : 0.0f;
+}
+
 // Float buffers are allocated in WASM linear memory so JS can fill/read them
 // through HEAPF32 without copying arrays through Embind.
 float* wasm_alloc_f32(std::size_t count) {

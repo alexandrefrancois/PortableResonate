@@ -90,6 +90,7 @@ namespace resonate
 
         bool is_valid() const noexcept { return valid_; }
         std::size_t size() const noexcept { return valid_ ? count_ : 0; }
+        float smoothed_peak_power() const noexcept { return valid_ ? power_reference_ : 0.0f; }
 
         // Process one input sample. If power_out is non-null, write smoothed
         // power for each resonator. No allocation occurs in this function.

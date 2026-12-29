@@ -4,6 +4,7 @@ const HIGH_FREQUENCY = 8868.97656;
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
+const modeSelect = document.querySelector("#bank-mode");
 const blockSizeSelect = document.querySelector("#block-size");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
@@ -13,6 +14,7 @@ const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 let selectedBinCount = Number(bankSizeSelect.value);
 let selectedBlockSize = Number(blockSizeSelect.value);
 let frequencies = new Float32Array(0);
+let latestResonantFrequencies = null;
 let latestPower = null;
 let pendingAnimation = 0;
 let configured = null;
@@ -23,6 +25,18 @@ let captureNode = null;
 let mutedOutput = null;
 let isListening = false;
 let wasmReady = false;
+
+function frequencyToX(frequency, left, plotWidth) {
+  const highFrequency = frequencies[frequencies.length - 1] || HIGH_FREQUENCY;
+  const boundedFrequency = Math.max(
+    LOW_FREQUENCY,
+    Math.min(highFrequency, frequency),
+  );
+  const position =
+    Math.log(boundedFrequency / LOW_FREQUENCY) /
+    Math.log(highFrequency / LOW_FREQUENCY);
+  return left + position * plotWidth;
+}
 
 function drawChart(power) {
   const pixelRatio = window.devicePixelRatio || 1;
@@ -85,16 +99,22 @@ function drawChart(power) {
     // );
     // const barHeight = ((db + 48) / 48) * plotHeight;
 
-    const barHeight = (power[i] / maxPower) * plotHeight;
+    const barHeight = maxPower > 0 ? (power[i] / maxPower) * plotHeight : 0;
 
-    const x = left + (i / (power.length - 1)) * plotWidth;
+    const frequency = latestResonantFrequencies
+      ? latestResonantFrequencies[i]
+      : frequencies[i];
+    const x = frequencyToX(frequency, left, plotWidth);
     const y = bottom - barHeight;
     context.fillStyle = i === peakIndex ? "#563080" : "#8a70a8";
     context.fillRect(x - barWidth / 2, y, barWidth, barHeight);
   }
 
-  const peakFrequency = frequencies[peakIndex];
-  const markerX = left + (peakIndex / (power.length - 1)) * plotWidth;
+  const naturalFrequency = frequencies[peakIndex];
+  const peakResonantFrequency = latestResonantFrequencies
+    ? latestResonantFrequencies[peakIndex]
+    : naturalFrequency;
+  const markerX = frequencyToX(peakResonantFrequency, left, plotWidth);
   context.setLineDash([4, 4]);
   context.strokeStyle = "#563080";
   context.beginPath();
@@ -102,7 +122,10 @@ function drawChart(power) {
   context.lineTo(markerX, bottom);
   context.stroke();
   context.setLineDash([]);
-  peakReadout.textContent = `Peak bin ${peakFrequency.toFixed(1)} Hz · power ${maxPower.toExponential(2)}`;
+  const frequencyReadout = latestResonantFrequencies
+    ? `Natural ${naturalFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
+    : `Frequency ${naturalFrequency.toFixed(1)} Hz`;
+  peakReadout.textContent = `Peak ${frequencyReadout} · power ${maxPower.toExponential(2)}`;
 }
 
 function requestDraw() {
@@ -113,10 +136,10 @@ function requestDraw() {
   });
 }
 
-function configureWorker(sampleRate, binCount) {
+function configureWorker(sampleRate, binCount, tracking) {
   return new Promise((resolve, reject) => {
     configured = { resolve, reject };
-    analysisWorker.postMessage({ type: "configure", sampleRate, binCount });
+    analysisWorker.postMessage({ type: "configure", sampleRate, binCount, tracking });
   });
 }
 
@@ -162,7 +185,11 @@ async function startMicrophone() {
 
     audioContext = new AudioContext({ latencyHint: "interactive" });
     await audioContext.resume();
-    await configureWorker(audioContext.sampleRate, selectedBinCount);
+    await configureWorker(
+      audioContext.sampleRate,
+      selectedBinCount,
+      modeSelect.value === "tracking",
+    );
     await audioContext.audioWorklet.addModule("./live-worklet.js");
 
     microphoneSource = audioContext.createMediaStreamSource(mediaStream);
@@ -195,6 +222,7 @@ async function startMicrophone() {
     mutedOutput.connect(audioContext.destination);
     isListening = true;
     latestPower = null;
+    latestResonantFrequencies = null;
     microphoneToggle.textContent = "Stop microphone";
     microphoneToggle.disabled = false;
     statusLabel.textContent = `Listening · ${Math.round(audioContext.sampleRate / 1000)} kHz`;
@@ -242,14 +270,45 @@ bankSizeSelect.addEventListener("change", async () => {
   if (!isListening || !audioContext) return;
   bankSizeSelect.disabled = true;
   try {
-    await configureWorker(audioContext.sampleRate, selectedBinCount);
+    await configureWorker(
+      audioContext.sampleRate,
+      selectedBinCount,
+      modeSelect.value === "tracking",
+    );
     latestPower = null;
+    latestResonantFrequencies = null;
     peakReadout.textContent = "Waiting for audio…";
     requestDraw();
   } catch (error) {
     statusLabel.textContent = error.message;
   } finally {
     bankSizeSelect.disabled = false;
+  }
+});
+
+modeSelect.addEventListener("change", async () => {
+  if (!isListening || !audioContext) {
+    latestPower = null;
+    latestResonantFrequencies = null;
+    peakReadout.textContent = "Start the microphone to see live response";
+    requestDraw();
+    return;
+  }
+  modeSelect.disabled = true;
+  try {
+    await configureWorker(
+      audioContext.sampleRate,
+      selectedBinCount,
+      modeSelect.value === "tracking",
+    );
+    latestPower = null;
+    latestResonantFrequencies = null;
+    peakReadout.textContent = "Waiting for audio…";
+    requestDraw();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+  } finally {
+    modeSelect.disabled = false;
   }
 });
 
@@ -268,8 +327,10 @@ analysisWorker.onmessage = (event) => {
     statusLabel.textContent = "WebAssembly ready · microphone off";
     microphoneToggle.disabled = false;
     bankSizeSelect.disabled = false;
+    modeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
+    latestResonantFrequencies = null;
     setAxisLabels(frequencies[frequencies.length - 1]);
     if (configured) {
       configured.resolve();
@@ -277,6 +338,9 @@ analysisWorker.onmessage = (event) => {
     }
   } else if (message.type === "spectrum") {
     latestPower = new Float32Array(message.power);
+    latestResonantFrequencies = message.frequencies
+      ? new Float32Array(message.frequencies)
+      : null;
     requestDraw();
   } else if (message.type === "error") {
     statusLabel.textContent = message.message;

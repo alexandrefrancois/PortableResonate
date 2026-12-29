@@ -47,9 +47,10 @@
       <section class="overview" id="overview">
         <h2>Live resonance response</h2>
         <p>
-          Listen to a live audio input and see how a bank of fixed-frequency
-          resonators responds across a logarithmic frequency scale. The audio is
-          analyzed locally in your browser and is not recorded or uploaded.
+          Listen to a live audio input and compare fixed-frequency and
+          frequency-tracking resonator banks across a logarithmic frequency
+          scale. The audio is analyzed locally in your browser and is not
+          recorded or uploaded.
         </p>
       </section>
 
@@ -75,6 +76,13 @@
             <select id="bank-size" disabled>
               <option value="49">49 resonators</option>
               <option value="98" selected>98 resonators</option>
+            </select>
+          </label>
+          <label class="bank-control" for="bank-mode">
+            <span class="control-label">Mode</span>
+            <select id="bank-mode">
+              <option value="fixed" selected>Fixed frequency</option>
+              <option value="tracking">Frequency tracking</option>
             </select>
           </label>
           <label class="block-control" for="block-size">
@@ -112,10 +120,12 @@
           ><span>1600 Hz</span><span>8869 Hz</span>
         </div>
         <p class="chart-note">
-          The chart updates from successive audio blocks at the selected block
-          size. It requests mono capture and processes one input channel; left
-          and right are not analyzed separately. Microphone access starts only
-          when you press the button.
+          Bars are positioned at each resonator’s current resonant frequency;
+          tracking resonators may overlap as they follow the same input. The
+          chart updates from successive audio blocks at the selected block size.
+          It requests mono capture and processes one input channel; left and
+          right are not analyzed separately. Microphone access starts only when
+          you press the button.
         </p>
       </section>
 

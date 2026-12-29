@@ -1,9 +1,12 @@
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
+const POWER_SMOOTHING_TIME_SECONDS = 1.0;
+const POWER_PLOT_MAX = 1.1;
 
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
+const modeSelect = document.querySelector("#bank-mode");
 const blockSizeSelect = document.querySelector("#block-size");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
@@ -13,7 +16,10 @@ const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 let selectedBinCount = Number(bankSizeSelect.value);
 let selectedBlockSize = Number(blockSizeSelect.value);
 let frequencies = new Float32Array(0);
+let latestResonantFrequencies = null;
 let latestPower = null;
+let smoothedPeakPower = 0;
+let analysisSampleRate = 48000;
 let pendingAnimation = 0;
 let configured = null;
 let audioContext = null;
@@ -23,6 +29,18 @@ let captureNode = null;
 let mutedOutput = null;
 let isListening = false;
 let wasmReady = false;
+
+function frequencyToX(frequency, left, plotWidth) {
+  const highFrequency = frequencies[frequencies.length - 1] || HIGH_FREQUENCY;
+  const boundedFrequency = Math.max(
+    LOW_FREQUENCY,
+    Math.min(highFrequency, frequency),
+  );
+  const position =
+    Math.log(boundedFrequency / LOW_FREQUENCY) /
+    Math.log(highFrequency / LOW_FREQUENCY);
+  return left + position * plotWidth;
+}
 
 function drawChart(power) {
   const pixelRatio = window.devicePixelRatio || 1;
@@ -44,8 +62,8 @@ function drawChart(power) {
   context.font = "11px Arial, Helvetica, sans-serif";
   context.textAlign = "right";
   context.textBaseline = "middle";
-  for (const db of [0, -12, -24, -36, -48]) {
-    const y = top + ((0 - db) / 48) * plotHeight;
+  for (const value of [0, 0.25, 0.5, 0.75, 1, 1.1]) {
+    const y = bottom - (value / POWER_PLOT_MAX) * plotHeight;
     context.strokeStyle = "#e5e1e9";
     context.lineWidth = 1;
     context.beginPath();
@@ -53,7 +71,7 @@ function drawChart(power) {
     context.lineTo(right, y);
     context.stroke();
     context.fillStyle = "#79727f";
-    context.fillText(`${db} dB`, left - 9, y);
+    context.fillText(value.toFixed(value % 1 === 0 ? 1 : 2), left - 9, y);
   }
 
   if (!power || !power.length) {
@@ -75,26 +93,30 @@ function drawChart(power) {
       peakIndex = i;
     }
   }
-  maxPower = 0.0001;
+  const normalizationPower = Math.max(smoothedPeakPower, 1e-20);
 
   const barWidth = Math.max(1, plotWidth / power.length - 1);
   for (let i = 0; i < power.length; i += 1) {
-    // const db = Math.max(
-    //   -48,
-    //   10 * Math.log10(Math.max(power[i], 1e-20) / Math.max(maxPower, 1e-20)),
-    // );
-    // const barHeight = ((db + 48) / 48) * plotHeight;
+    const normalizedPower = Math.max(
+      0,
+      Math.min(1, power[i] / normalizationPower),
+    );
+    const barHeight = (normalizedPower / POWER_PLOT_MAX) * plotHeight;
 
-    const barHeight = (power[i] / maxPower) * plotHeight;
-
-    const x = left + (i / (power.length - 1)) * plotWidth;
+    const frequency = latestResonantFrequencies
+      ? latestResonantFrequencies[i]
+      : frequencies[i];
+    const x = frequencyToX(frequency, left, plotWidth);
     const y = bottom - barHeight;
     context.fillStyle = i === peakIndex ? "#563080" : "#8a70a8";
     context.fillRect(x - barWidth / 2, y, barWidth, barHeight);
   }
 
-  const peakFrequency = frequencies[peakIndex];
-  const markerX = left + (peakIndex / (power.length - 1)) * plotWidth;
+  const naturalFrequency = frequencies[peakIndex];
+  const peakResonantFrequency = latestResonantFrequencies
+    ? latestResonantFrequencies[peakIndex]
+    : naturalFrequency;
+  const markerX = frequencyToX(peakResonantFrequency, left, plotWidth);
   context.setLineDash([4, 4]);
   context.strokeStyle = "#563080";
   context.beginPath();
@@ -102,7 +124,22 @@ function drawChart(power) {
   context.lineTo(markerX, bottom);
   context.stroke();
   context.setLineDash([]);
-  peakReadout.textContent = `Peak bin ${peakFrequency.toFixed(1)} Hz · power ${maxPower.toExponential(2)}`;
+  const frequencyReadout = latestResonantFrequencies
+    ? `Natural ${naturalFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
+    : `Frequency ${naturalFrequency.toFixed(1)} Hz`;
+  const normalizedPeak = Math.min(1, maxPower / normalizationPower);
+  peakReadout.textContent = `Peak ${frequencyReadout} · normalized power ${normalizedPeak.toFixed(2)}`;
+}
+
+function updateSmoothedPeakPower(power, sampleCount) {
+  let framePeak = 0;
+  for (let i = 0; i < power.length; i += 1) {
+    if (Number.isFinite(power[i]) && power[i] > framePeak) framePeak = power[i];
+  }
+  const frameDuration = (sampleCount || selectedBlockSize) / analysisSampleRate;
+  const smoothing = 1 - Math.exp(-frameDuration / POWER_SMOOTHING_TIME_SECONDS);
+  smoothedPeakPower += smoothing * (framePeak - smoothedPeakPower);
+  smoothedPeakPower = Math.max(1e-10, Math.min(0.25, smoothedPeakPower));
 }
 
 function requestDraw() {
@@ -113,10 +150,10 @@ function requestDraw() {
   });
 }
 
-function configureWorker(sampleRate, binCount) {
+function configureWorker(sampleRate, binCount, tracking) {
   return new Promise((resolve, reject) => {
     configured = { resolve, reject };
-    analysisWorker.postMessage({ type: "configure", sampleRate, binCount });
+    analysisWorker.postMessage({ type: "configure", sampleRate, binCount, tracking });
   });
 }
 
@@ -162,7 +199,11 @@ async function startMicrophone() {
 
     audioContext = new AudioContext({ latencyHint: "interactive" });
     await audioContext.resume();
-    await configureWorker(audioContext.sampleRate, selectedBinCount);
+    await configureWorker(
+      audioContext.sampleRate,
+      selectedBinCount,
+      modeSelect.value === "tracking",
+    );
     await audioContext.audioWorklet.addModule("./live-worklet.js");
 
     microphoneSource = audioContext.createMediaStreamSource(mediaStream);
@@ -195,6 +236,7 @@ async function startMicrophone() {
     mutedOutput.connect(audioContext.destination);
     isListening = true;
     latestPower = null;
+    latestResonantFrequencies = null;
     microphoneToggle.textContent = "Stop microphone";
     microphoneToggle.disabled = false;
     statusLabel.textContent = `Listening · ${Math.round(audioContext.sampleRate / 1000)} kHz`;
@@ -242,14 +284,45 @@ bankSizeSelect.addEventListener("change", async () => {
   if (!isListening || !audioContext) return;
   bankSizeSelect.disabled = true;
   try {
-    await configureWorker(audioContext.sampleRate, selectedBinCount);
+    await configureWorker(
+      audioContext.sampleRate,
+      selectedBinCount,
+      modeSelect.value === "tracking",
+    );
     latestPower = null;
+    latestResonantFrequencies = null;
     peakReadout.textContent = "Waiting for audio…";
     requestDraw();
   } catch (error) {
     statusLabel.textContent = error.message;
   } finally {
     bankSizeSelect.disabled = false;
+  }
+});
+
+modeSelect.addEventListener("change", async () => {
+  if (!isListening || !audioContext) {
+    latestPower = null;
+    latestResonantFrequencies = null;
+    peakReadout.textContent = "Start the microphone to see live response";
+    requestDraw();
+    return;
+  }
+  modeSelect.disabled = true;
+  try {
+    await configureWorker(
+      audioContext.sampleRate,
+      selectedBinCount,
+      modeSelect.value === "tracking",
+    );
+    latestPower = null;
+    latestResonantFrequencies = null;
+    peakReadout.textContent = "Waiting for audio…";
+    requestDraw();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+  } finally {
+    modeSelect.disabled = false;
   }
 });
 
@@ -268,8 +341,12 @@ analysisWorker.onmessage = (event) => {
     statusLabel.textContent = "WebAssembly ready · microphone off";
     microphoneToggle.disabled = false;
     bankSizeSelect.disabled = false;
+    modeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
+    analysisSampleRate = message.sampleRate;
+    smoothedPeakPower = 1e-4;
+    latestResonantFrequencies = null;
     setAxisLabels(frequencies[frequencies.length - 1]);
     if (configured) {
       configured.resolve();
@@ -277,6 +354,12 @@ analysisWorker.onmessage = (event) => {
     }
   } else if (message.type === "spectrum") {
     latestPower = new Float32Array(message.power);
+    if (Number.isFinite(message.smoothedPeakPower))
+      smoothedPeakPower = message.smoothedPeakPower;
+    else updateSmoothedPeakPower(latestPower, message.sampleCount);
+    latestResonantFrequencies = message.frequencies
+      ? new Float32Array(message.frequencies)
+      : null;
     requestDraw();
   } else if (message.type === "error") {
     statusLabel.textContent = message.message;

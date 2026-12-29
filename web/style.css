@@ -52,7 +52,7 @@ a:hover { text-decoration: underline; }
 .engine-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #c79232; }
 .engine-dot.ready { background: #3c986c; }
 
-.controls { display: grid; grid-template-columns: minmax(200px, 1fr) 125px auto; gap: 20px; align-items: end; margin-bottom: 28px; }
+.controls { display: grid; grid-template-columns: minmax(200px, 1fr) 125px 150px auto; gap: 20px; align-items: end; margin-bottom: 28px; }
 .live-controls { display: flex; align-items: end; gap: 16px; margin-bottom: 28px; }
 .live-controls .bank-control { width: 145px; }
 .live-controls .block-control { width: 160px; display: grid; gap: 9px; }
@@ -110,7 +110,7 @@ select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #c8c5cd; 
   .live-controls .bank-control { width: 125px; }
   .live-controls .block-control { width: 145px; }
   .frequency-control { grid-column: 1 / -1; }
-  .analyze-button { width: 100%; }
+  .analyze-button { grid-column: 1 / -1; width: 100%; }
   .section-title-row { align-items: flex-start; }
   .section-title-row h2 { font-size: 22px; }
   .engine-status { max-width: 120px; font-size: 11px; }

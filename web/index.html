@@ -49,10 +49,10 @@
       <section class="overview" id="overview">
         <h2>Overview</h2>
         <p>
-          This page demonstrates a bank of fixed-frequency Resonate resonators
-          compiled from portable C++ to WebAssembly. A generated sine wave is
-          processed sample by sample; the chart shows each resonator’s response
-          across a logarithmic frequency scale.
+          This page demonstrates fixed-frequency and frequency-tracking Resonate
+          resonator banks compiled from portable C++ to WebAssembly. A generated
+          sine wave is processed sample by sample; the chart shows each
+          resonator’s response along a logarithmic resonant-frequency scale.
         </p>
         <p>
           Choose a tone frequency or bank size to explore the response. The demo
@@ -99,6 +99,13 @@
               <option value="98" selected>98 resonators</option>
             </select>
           </label>
+          <label class="bank-control" for="bank-mode">
+            <span class="control-label">Mode</span>
+            <select id="bank-mode" disabled>
+              <option value="fixed" selected>Fixed frequency</option>
+              <option value="tracking">Frequency tracking</option>
+            </select>
+          </label>
           <button id="analyze" class="analyze-button" type="button" disabled>
             Analyze tone
           </button>
@@ -118,16 +125,20 @@
           ><span>1600 Hz</span><span>8869 Hz</span>
         </div>
         <p class="chart-note">
-          The bars show normalized resonator power after one second of input.
+          The bars show normalized power after one second at each resonator’s
+          current resonant frequency. Tracking resonators can overlap as they
+          converge on the same input frequency.
         </p>
       </section>
 
       <section class="implementation" id="implementation">
         <h2>Implementation</h2>
         <p>
-          The C++ resonator bank is compiled with Emscripten and WebAssembly
-          SIMD. Its resonators are tuned independently and updated in parallel
-          across bins.
+          Both C++ banks are compiled with Emscripten and WebAssembly SIMD. The
+          frequency-tracking mode uses the tangent correction to adapt each
+          resonator’s frequency. Its bars move along the frequency axis as the
+          resonant frequencies change; fixed mode keeps them at their natural
+          frequencies.
         </p>
         <p>
           <a href="https://github.com/alexandrefrancois/Oscillators"

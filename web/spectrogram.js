@@ -1,13 +1,16 @@
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
+const TRACKING_DISPLAY_LOW_FREQUENCY = 20;
+const TRACKING_DISPLAY_HIGH_FREQUENCY = 20000;
 const POWER_TIME_CONSTANT_SECONDS = 1;
-const DB_RANGE = 54;
+const DB_RANGE = 40;
 const MAX_CANVAS_WIDTH = 2048;
 const MAX_CANVAS_HEIGHT = 1024;
 
 const statusLabel = document.querySelector("#engine-status");
 const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
+const modeSelect = document.querySelector("#bank-mode");
 const blockSizeSelect = document.querySelector("#block-size");
 const frequencyAxis = document.querySelector("#spectrogram-frequency-axis");
 const canvas = document.querySelector("#spectrogram-chart");
@@ -16,6 +19,7 @@ const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 
 let selectedBinCount = Number(bankSizeSelect.value);
 let selectedBlockSize = Number(blockSizeSelect.value);
+let selectedTracking = false;
 let frequencies = new Float32Array(0);
 let smoothedMaxPower = 0;
 let analysisSampleRate = 0;
@@ -291,9 +295,22 @@ let mutedOutput = null;
 let isListening = false;
 let wasmReady = false;
 
-function renderFrequencyAxis(bankFrequencies) {
-  const minimum = bankFrequencies[0];
-  const maximum = bankFrequencies.at(-1);
+function displayFrequencyRange() {
+  if (selectedTracking) {
+    const nyquist = analysisSampleRate > 0 ? analysisSampleRate / 2 : Infinity;
+    return {
+      minimum: TRACKING_DISPLAY_LOW_FREQUENCY,
+      maximum: Math.min(TRACKING_DISPLAY_HIGH_FREQUENCY, nyquist),
+    };
+  }
+  return {
+    minimum: frequencies[0] ?? LOW_FREQUENCY,
+    maximum: frequencies.at(-1) ?? HIGH_FREQUENCY,
+  };
+}
+
+function renderFrequencyAxis() {
+  const { minimum, maximum } = displayFrequencyRange();
   const tickFrequencies = [
     minimum,
     ...[50, 100, 250, 500, 1000, 2000, 5000].filter(
@@ -319,7 +336,7 @@ function renderFrequencyAxis(bankFrequencies) {
   }
 }
 
-renderFrequencyAxis([LOW_FREQUENCY, HIGH_FREQUENCY]);
+renderFrequencyAxis();
 
 function resizeCanvas() {
   const pixelRatio = Number.isFinite(window.devicePixelRatio)
@@ -356,20 +373,57 @@ function resizeCanvas() {
   historyContext.putImageData(historyImage, 0, 0);
 }
 
-function addColumn(power) {
+function clearHistory() {
+  pendingColumns.length = 0;
+  smoothedMaxPower = 0;
+  if (!historyImage) return;
+  for (let pixel = 0; pixel < historyImage.data.length; pixel += 4) {
+    historyImage.data[pixel] = 17;
+    historyImage.data[pixel + 1] = 16;
+    historyImage.data[pixel + 2] = 26;
+    historyImage.data[pixel + 3] = 255;
+  }
+  historyContext.putImageData(historyImage, 0, 0);
+}
+
+function addColumn(power, trackedFrequencies = null, bankSmoothedPeakPower, sampleCount) {
   if (!isListening || analysisSampleRate <= 0) return;
 
+  const linePower = new Float32Array(power.length);
+  if (trackedFrequencies && trackedFrequencies.length === power.length) {
+    const { minimum, maximum } = displayFrequencyRange();
+    const logRange = Math.log(maximum / minimum);
+    for (let i = 0; i < power.length; i += 1) {
+      const trackedFrequency = Math.max(
+        minimum,
+        Math.min(maximum, trackedFrequencies[i]),
+      );
+      const line = Math.max(
+        0,
+        Math.min(
+          power.length - 1,
+          Math.round((Math.log(trackedFrequency / minimum) / logRange) * (power.length - 1)),
+        ),
+      );
+      if (power[i] > linePower[line]) linePower[line] = power[i];
+    }
+  } else {
+    linePower.set(power);
+  }
+
   let maximum = 0;
-  for (let i = 0; i < power.length; i += 1) {
-    if (power[i] > maximum) {
-      maximum = power[i];
+  for (let i = 0; i < linePower.length; i += 1) {
+    if (linePower[i] > maximum) {
+      maximum = linePower[i];
     }
   }
 
-  if (smoothedMaxPower === 0 && maximum > 0) {
+  if (Number.isFinite(bankSmoothedPeakPower)) {
+    smoothedMaxPower = bankSmoothedPeakPower;
+  } else if (smoothedMaxPower === 0 && maximum > 0) {
     smoothedMaxPower = maximum;
   } else {
-    const blockDuration = selectedBlockSize / analysisSampleRate;
+    const blockDuration = (sampleCount || selectedBlockSize) / analysisSampleRate;
     const alpha = 1 - Math.exp(-blockDuration / POWER_TIME_CONSTANT_SECONDS);
     smoothedMaxPower = (1 - alpha) * smoothedMaxPower + alpha * maximum;
   }
@@ -378,7 +432,7 @@ function addColumn(power) {
   if (smoothedMaxPower > 0) {
     const floor = smoothedMaxPower * 10 ** (-DB_RANGE / 10);
     for (let i = 0; i < power.length; i += 1) {
-      const db = 10 * Math.log10(Math.max(power[i], floor) / smoothedMaxPower);
+      const db = 10 * Math.log10(Math.max(linePower[i], floor) / smoothedMaxPower);
       const normalizedPower = Math.max(0, Math.min(1, (db + DB_RANGE) / DB_RANGE));
       levels[i] = Math.round(normalizedPower * 255);
     }
@@ -452,10 +506,16 @@ function requestDraw() {
   });
 }
 
-function configureWorker(sampleRate, binCount) {
+function configureWorker(sampleRate, binCount, tracking) {
   return new Promise((resolve, reject) => {
     configured = { resolve, reject };
-    analysisWorker.postMessage({ type: "configure", sampleRate, binCount });
+    analysisWorker.postMessage({
+      type: "configure",
+      sampleRate,
+      binCount,
+      tracking,
+      thresholdDb: -40,
+    });
   });
 }
 
@@ -481,7 +541,7 @@ async function startMicrophone() {
 
     audioContext = new AudioContext({ latencyHint: "interactive" });
     await audioContext.resume();
-    await configureWorker(audioContext.sampleRate, selectedBinCount);
+    await configureWorker(audioContext.sampleRate, selectedBinCount, selectedTracking);
     await audioContext.audioWorklet.addModule("./spectrogram-worklet.js");
 
     microphoneSource = audioContext.createMediaStreamSource(mediaStream);
@@ -551,18 +611,40 @@ microphoneToggle.addEventListener("click", () => {
 
 bankSizeSelect.addEventListener("change", async () => {
   selectedBinCount = Number(bankSizeSelect.value);
-  smoothedMaxPower = 0;
-  pendingColumns.length = 0;
-  if (!isListening || !audioContext) return;
+  clearHistory();
+  if (!isListening || !audioContext) {
+    requestDraw();
+    return;
+  }
   bankSizeSelect.disabled = true;
   try {
-    await configureWorker(audioContext.sampleRate, selectedBinCount);
+    await configureWorker(audioContext.sampleRate, selectedBinCount, selectedTracking);
     resizeCanvas();
     requestDraw();
   } catch (error) {
     statusLabel.textContent = error.message;
   } finally {
     bankSizeSelect.disabled = false;
+  }
+});
+
+modeSelect.addEventListener("change", async () => {
+  selectedTracking = modeSelect.value === "tracking";
+  renderFrequencyAxis();
+  clearHistory();
+  if (!isListening || !audioContext) {
+    requestDraw();
+    return;
+  }
+  modeSelect.disabled = true;
+  try {
+    await configureWorker(audioContext.sampleRate, selectedBinCount, selectedTracking);
+    resizeCanvas();
+    requestDraw();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+  } finally {
+    modeSelect.disabled = false;
   }
 });
 
@@ -581,21 +663,29 @@ analysisWorker.onmessage = (event) => {
     statusLabel.textContent = "WebAssembly ready · microphone off";
     microphoneToggle.disabled = false;
     bankSizeSelect.disabled = false;
+    modeSelect.disabled = false;
   } else if (message.type === "configured") {
     frequencies = new Float32Array(message.frequencies);
     analysisSampleRate = message.sampleRate;
-    renderFrequencyAxis(frequencies);
+    clearHistory();
+    renderFrequencyAxis();
     if (configured) {
       configured.resolve();
       configured = null;
     }
   } else if (message.type === "spectrum") {
-    addColumn(new Float32Array(message.power));
+    addColumn(
+      new Float32Array(message.power),
+      message.frequencies ? new Float32Array(message.frequencies) : null,
+      message.smoothedPeakPower,
+      message.sampleCount,
+    );
   } else if (message.type === "error") {
     statusLabel.textContent = message.message;
     if (!wasmReady) {
       microphoneToggle.disabled = true;
       bankSizeSelect.disabled = true;
+      modeSelect.disabled = true;
     }
     if (configured) {
       configured.reject(new Error(message.message));

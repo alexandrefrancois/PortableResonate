@@ -9,6 +9,7 @@ const statusLabel = document.querySelector("#engine-status");
 const frequencySlider = document.querySelector("#tone-frequency");
 const frequencyValue = document.querySelector("#frequency-value");
 const bankSizeSelect = document.querySelector("#bank-size");
+const modeSelect = document.querySelector("#bank-mode");
 const analyzeButton = document.querySelector("#analyze");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
@@ -16,11 +17,14 @@ const context = canvas.getContext("2d");
 
 let module;
 let bank = 0;
+let bankIsTracking = false;
 let binCount = 0;
 let inputPointer = 0;
 let outputPointer = 0;
+let trackedFrequencyPointer = 0;
 let frequencies = [];
 let lastPower = null;
+let lastTrackedFrequencies = null;
 
 function makeLogFrequencies(count) {
   const result = new Float32Array(count);
@@ -37,34 +41,42 @@ function alphaForFrequency(frequency) {
 
 function releaseBank() {
   if (!module) return;
-  if (bank) module._rb_destroy(bank);
-  if (inputPointer) module._rb_free(inputPointer);
-  if (outputPointer) module._rb_free(outputPointer);
+  if (bank) {
+    if (bankIsTracking) module._trb_destroy(bank);
+    else module._rb_destroy(bank);
+  }
+  if (inputPointer) module._wasm_free(inputPointer);
+  if (outputPointer) module._wasm_free(outputPointer);
+  if (trackedFrequencyPointer) module._wasm_free(trackedFrequencyPointer);
   bank = 0;
   inputPointer = 0;
   outputPointer = 0;
+  trackedFrequencyPointer = 0;
 }
 
 function makeBank(count) {
   releaseBank();
   binCount = count;
+  bankIsTracking = modeSelect.value === "tracking";
   frequencies = makeLogFrequencies(count);
   const alphas = new Float32Array(count);
   const betas = new Float32Array(count);
+  const gammas = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
     alphas[i] = alphaForFrequency(frequencies[i]);
     betas[i] = alphas[i];
-
-    console.log(frequencies[i], alphas[i]);
+    gammas[i] = alphas[i] * 0.5;
   }
 
-  const frequencyPointer = module._rb_alloc_f32(count);
-  const alphaPointer = module._rb_alloc_f32(count);
-  const betaPointer = module._rb_alloc_f32(count);
-  if (!frequencyPointer || !alphaPointer || !betaPointer) {
-    if (frequencyPointer) module._rb_free(frequencyPointer);
-    if (alphaPointer) module._rb_free(alphaPointer);
-    if (betaPointer) module._rb_free(betaPointer);
+  const frequencyPointer = module._wasm_alloc_f32(count);
+  const alphaPointer = module._wasm_alloc_f32(count);
+  const betaPointer = module._wasm_alloc_f32(count);
+  const gammaPointer = bankIsTracking ? module._wasm_alloc_f32(count) : 0;
+  if (!frequencyPointer || !alphaPointer || !betaPointer || (bankIsTracking && !gammaPointer)) {
+    if (frequencyPointer) module._wasm_free(frequencyPointer);
+    if (alphaPointer) module._wasm_free(alphaPointer);
+    if (betaPointer) module._wasm_free(betaPointer);
+    if (gammaPointer) module._wasm_free(gammaPointer);
     throw new Error(
       "Could not allocate the bank configuration in WebAssembly memory.",
     );
@@ -74,22 +86,39 @@ function makeBank(count) {
   module.HEAPF32.set(frequencies, frequencyPointer >>> 2);
   module.HEAPF32.set(alphas, alphaPointer >>> 2);
   module.HEAPF32.set(betas, betaPointer >>> 2);
-  bank = module._rb_create(
-    frequencyPointer,
-    alphaPointer,
-    betaPointer,
-    count,
-    SAMPLE_RATE,
-    1024,
-  );
-  module._rb_free(frequencyPointer);
-  module._rb_free(alphaPointer);
-  module._rb_free(betaPointer);
+  if (bankIsTracking) {
+    module.HEAPF32.set(gammas, gammaPointer >>> 2);
+    bank = module._trb_create(
+      frequencyPointer,
+      alphaPointer,
+      betaPointer,
+      gammaPointer,
+      count,
+      SAMPLE_RATE,
+      -60,
+      0.01,
+      1024,
+    );
+  } else {
+    bank = module._rb_create(
+      frequencyPointer,
+      alphaPointer,
+      betaPointer,
+      count,
+      SAMPLE_RATE,
+      1024,
+    );
+  }
+  module._wasm_free(frequencyPointer);
+  module._wasm_free(alphaPointer);
+  module._wasm_free(betaPointer);
+  if (gammaPointer) module._wasm_free(gammaPointer);
   if (!bank) throw new Error("The resonator bank rejected its configuration.");
 
-  inputPointer = module._rb_alloc_f32(SAMPLE_RATE * SIGNAL_SECONDS);
-  outputPointer = module._rb_alloc_f32(count);
-  if (!inputPointer || !outputPointer) {
+  inputPointer = module._wasm_alloc_f32(SAMPLE_RATE * SIGNAL_SECONDS);
+  outputPointer = module._wasm_alloc_f32(count);
+  trackedFrequencyPointer = bankIsTracking ? module._wasm_alloc_f32(count) : 0;
+  if (!inputPointer || !outputPointer || (bankIsTracking && !trackedFrequencyPointer)) {
     releaseBank();
     throw new Error(
       "Could not allocate the demo audio buffers in WebAssembly memory.",
@@ -99,6 +128,17 @@ function makeBank(count) {
 
 function drawEmptyChart() {
   drawChart(null);
+}
+
+function frequencyToX(frequency, left, plotWidth) {
+  const boundedFrequency = Math.max(
+    LOW_FREQUENCY,
+    Math.min(HIGH_FREQUENCY, frequency),
+  );
+  const position =
+    Math.log(boundedFrequency / LOW_FREQUENCY) /
+    Math.log(HIGH_FREQUENCY / LOW_FREQUENCY);
+  return left + position * plotWidth;
 }
 
 function drawChart(power) {
@@ -163,9 +203,12 @@ function drawChart(power) {
     // );
     // const normalized = (db + 48) / 48;
     // const barHeight = normalized * plotHeight;
-    const barHeight = (power[i] / maxPower) * plotHeight;
+    const barHeight = maxPower > 0 ? (power[i] / maxPower) * plotHeight : 0;
 
-    const x = left + (i / (binCount - 1)) * plotWidth;
+    const frequency = lastTrackedFrequencies
+      ? lastTrackedFrequencies[i]
+      : frequencies[i];
+    const x = frequencyToX(frequency, left, plotWidth);
     const y = bottom - barHeight;
     const gradient = context.createLinearGradient(0, y, 0, bottom);
     gradient.addColorStop(0, i === peakIndex ? "#563080" : "#9b80bd");
@@ -175,7 +218,10 @@ function drawChart(power) {
   }
 
   const peakFrequency = frequencies[peakIndex];
-  const markerX = left + (peakIndex / (binCount - 1)) * plotWidth;
+  const peakResonantFrequency = lastTrackedFrequencies
+    ? lastTrackedFrequencies[peakIndex]
+    : peakFrequency;
+  const markerX = frequencyToX(peakResonantFrequency, left, plotWidth);
   context.setLineDash([4, 4]);
   context.strokeStyle = "#563080";
   context.beginPath();
@@ -183,7 +229,10 @@ function drawChart(power) {
   context.lineTo(markerX, bottom);
   context.stroke();
   context.setLineDash([]);
-  peakReadout.textContent = `Peak bin ${peakFrequency.toFixed(1)} Hz · peak power ${maxPower.toExponential(2)}`;
+  const frequencyReadout = lastTrackedFrequencies
+    ? `Natural ${peakFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
+    : `Frequency ${peakFrequency.toFixed(1)} Hz`;
+  peakReadout.textContent = `Peak ${frequencyReadout} · power ${maxPower.toExponential(2)}`;
 }
 
 function analyze() {
@@ -197,15 +246,35 @@ function analyze() {
     heap[start + i] = Math.sin((2 * Math.PI * toneFrequency * i) / SAMPLE_RATE);
   }
 
-  module._rb_reset(bank);
-  const frames = module._rb_process_block(
-    bank,
-    inputPointer,
-    sampleCount,
-    sampleCount,
-    outputPointer,
-    binCount,
-  );
+  let frames;
+  if (bankIsTracking) {
+    module._trb_reset(bank);
+    frames = module._trb_process_block(
+      bank,
+      inputPointer,
+      sampleCount,
+      sampleCount,
+      outputPointer,
+      binCount,
+    );
+    if (module._trb_copy_frequencies(bank, trackedFrequencyPointer, binCount) !== 0)
+      throw new Error("The WASM bank failed to read tracked frequencies.");
+    lastTrackedFrequencies = module.HEAPF32.slice(
+      trackedFrequencyPointer >>> 2,
+      (trackedFrequencyPointer >>> 2) + binCount,
+    );
+  } else {
+    module._rb_reset(bank);
+    frames = module._rb_process_block(
+      bank,
+      inputPointer,
+      sampleCount,
+      sampleCount,
+      outputPointer,
+      binCount,
+    );
+    lastTrackedFrequencies = null;
+  }
   if (frames !== 1)
     throw new Error("The WASM bank failed to process the input block.");
   const result = module.HEAPF32.slice(
@@ -221,6 +290,7 @@ function setReady() {
   document.querySelector(".engine-dot").classList.add("ready");
   frequencySlider.disabled = false;
   bankSizeSelect.disabled = false;
+  modeSelect.disabled = false;
   analyzeButton.disabled = false;
   analyze();
 }
@@ -247,6 +317,16 @@ frequencySlider.addEventListener("change", () => {
 });
 
 bankSizeSelect.addEventListener("change", () => {
+  try {
+    makeBank(Number(bankSizeSelect.value));
+    analyze();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+    console.error(error);
+  }
+});
+
+modeSelect.addEventListener("change", () => {
   try {
     makeBank(Number(bankSizeSelect.value));
     analyze();

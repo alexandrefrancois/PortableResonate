@@ -36,7 +36,7 @@ jobs:
           -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createResonatorModule
           -sALLOW_MEMORY_GROWTH=1
           -sEXPORTED_RUNTIME_METHODS=HEAPF32
-          -sEXPORTED_FUNCTIONS='["_rb_create","_rb_destroy","_rb_size","_rb_reset","_rb_process_block","_rb_alloc_f32","_rb_free"]'
+          -sEXPORTED_FUNCTIONS='["_rb_create","_rb_destroy","_rb_size","_rb_reset","_rb_process_block","_trb_create","_trb_destroy","_trb_reset","_trb_process_block","_trb_copy_frequencies","_wasm_alloc_f32","_wasm_free"]'
           -o web/resonator.js
 
       - name: Configure GitHub Pages

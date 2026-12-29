@@ -514,7 +514,7 @@ function configureWorker(sampleRate, binCount, tracking) {
       sampleRate,
       binCount,
       tracking,
-      thresholdDb: -40,
+      thresholdDb: -25,
     });
   });
 }

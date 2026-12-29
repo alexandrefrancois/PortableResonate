@@ -30,7 +30,7 @@ function alphaForFrequency(frequency, sampleRate) {
   return 1 - Math.exp(-frequency / (sampleRate * Math.log10(1 + frequency)));
 }
 
-function configureBank(sampleRate, requestedCount, tracking, thresholdDb = -60) {
+function configureBank(sampleRate, requestedCount, tracking, thresholdDb = -25) {
   releaseBank();
   binCount = requestedCount;
   bankIsTracking = tracking === true;

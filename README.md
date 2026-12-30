@@ -35,7 +35,7 @@ float alpha[] = {0.01f, 0.015f, 0.02f};
 float beta[]  = {0.01f, 0.015f, 0.02f};
 float gamma[] = {0.005f, 0.0075f, 0.01f};
 resonate::TrackingResonatorBank bank(natural_frequencies, alpha, beta, gamma,
-                                     3, 48000.0f, -60.0f);
+                                     3, 48000.0f, -25.0f);
 
 float input[128] = {};
 float power[3 * 3];

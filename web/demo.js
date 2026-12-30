@@ -4,6 +4,7 @@ const SAMPLE_RATE = 48000;
 const SIGNAL_SECONDS = 1;
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
+const TRACKING_BAND_HEIGHT = 104;
 
 const statusLabel = document.querySelector("#engine-status");
 const frequencySlider = document.querySelector("#tone-frequency");
@@ -57,7 +58,7 @@ function releaseBank() {
 function makeBank(count) {
   releaseBank();
   binCount = count;
-  bankIsTracking = modeSelect.value === "tracking";
+  bankIsTracking = modeSelect.checked;
   frequencies = makeLogFrequencies(count);
   const alphas = new Float32Array(count);
   const betas = new Float32Array(count);
@@ -95,7 +96,7 @@ function makeBank(count) {
       gammaPointer,
       count,
       SAMPLE_RATE,
-      -60,
+      -15,
       0.01,
       1024,
     );
@@ -143,6 +144,8 @@ function frequencyToX(frequency, left, plotWidth) {
 
 function drawChart(power) {
   if (power) lastPower = power;
+  const tracking = modeSelect.checked;
+  canvas.classList.toggle("tracking-chart", tracking);
   const pixelRatio = window.devicePixelRatio || 1;
   const bounds = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.floor(bounds.width * pixelRatio));
@@ -154,7 +157,7 @@ function drawChart(power) {
   const left = 42;
   const right = width - 12;
   const top = 10;
-  const bottom = height - 14;
+  const bottom = height - (tracking ? TRACKING_BAND_HEIGHT : 14);
   const plotWidth = right - left;
   const plotHeight = bottom - top;
 
@@ -183,6 +186,7 @@ function drawChart(power) {
       left + plotWidth / 2,
       top + plotHeight / 2,
     );
+    drawTrackingConnectors(left, bottom, height, plotWidth);
     return;
   }
 
@@ -229,10 +233,53 @@ function drawChart(power) {
   context.lineTo(markerX, bottom);
   context.stroke();
   context.setLineDash([]);
+  drawTrackingConnectors(left, bottom, height, plotWidth);
   const frequencyReadout = lastTrackedFrequencies
     ? `Natural ${peakFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
     : `Frequency ${peakFrequency.toFixed(1)} Hz`;
   peakReadout.textContent = `Peak ${frequencyReadout} · power ${maxPower.toExponential(2)}`;
+}
+
+function drawTrackingConnectors(left, plotBottom, height, plotWidth) {
+  if (!modeSelect.checked) return;
+
+  const right = left + plotWidth;
+  const bandTop = plotBottom + 8;
+  const connectorTop = bandTop + 20;
+  const connectorHeight = Math.max(1, height - connectorTop - 5);
+  const naturalY = connectorTop + connectorHeight / 2;
+
+  context.strokeStyle = "#e5e1e9";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(left, bandTop);
+  context.lineTo(right, bandTop);
+  context.stroke();
+
+  context.fillStyle = "#79727f";
+  context.font = "10px Arial, Helvetica, sans-serif";
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText("Natural frequency → tracked frequency", left, naturalY + 12);
+
+  if (!frequencies.length || !lastTrackedFrequencies) return;
+  const count = Math.min(frequencies.length, lastTrackedFrequencies.length);
+  for (let i = 0; i < count; i += 1) {
+    const naturalX = frequencyToX(frequencies[i], left, plotWidth);
+    const trackedX = frequencyToX(lastTrackedFrequencies[i], left, plotWidth);
+    context.globalAlpha = 0.24;
+    context.strokeStyle = "#8a70a8";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(naturalX, naturalY);
+    context.lineTo(trackedX, plotBottom);
+    context.stroke();
+    context.globalAlpha = 0.75;
+    context.fillStyle = "#563080";
+    context.fillRect(naturalX - 1, naturalY - 1, 2, 2);
+    context.fillRect(trackedX - 1, plotBottom - 1, 2, 2);
+  }
+  context.globalAlpha = 1;
 }
 
 function analyze() {

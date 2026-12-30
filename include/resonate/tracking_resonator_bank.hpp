@@ -37,7 +37,7 @@ namespace resonate
                               const float *gamma,
                               std::size_t count,
                               float sample_rate,
-                              float threshold_db = -60.0f,
+                              float threshold_db = -25.0f,
                               float power_reference_alpha = 0.01f,
                               std::uint32_t renormalize_period = 1024)
             : count_(count),

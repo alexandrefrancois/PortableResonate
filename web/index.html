@@ -99,16 +99,23 @@
               <option value="98" selected>98 resonators</option>
             </select>
           </label>
-          <label class="bank-control" for="bank-mode">
-            <span class="control-label">Mode</span>
-            <select id="bank-mode" disabled>
-              <option value="fixed" selected>Fixed frequency</option>
-              <option value="tracking">Frequency tracking</option>
-            </select>
-          </label>
           <button id="analyze" class="analyze-button" type="button" disabled>
             Analyze tone
           </button>
+          <label class="mode-control" for="bank-mode">
+            <span class="control-label">Mode</span>
+            <span class="mode-toggle">
+              <span>Fixed</span>
+              <input
+                id="bank-mode"
+                type="checkbox"
+                role="switch"
+                aria-label="Frequency tracking mode"
+                disabled
+              />
+              <span>Tracking</span>
+            </span>
+          </label>
         </div>
 
         <div class="chart-meta">
@@ -127,7 +134,9 @@
         <p class="chart-note">
           The bars show normalized power after one second at each resonator’s
           current resonant frequency. Tracking resonators can overlap as they
-          converge on the same input frequency.
+          converge on the same input frequency. In tracking mode, the band below
+          the power scale connects each natural frequency to its current tracked
+          frequency.
         </p>
       </section>
 

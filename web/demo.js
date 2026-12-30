@@ -5,6 +5,7 @@ const SIGNAL_SECONDS = 1;
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
 const TRACKING_BAND_HEIGHT = 104;
+const POWER_PLOT_MAX = 1.1;
 
 const statusLabel = document.querySelector("#engine-status");
 const frequencySlider = document.querySelector("#tone-frequency");
@@ -166,8 +167,8 @@ function drawChart(power) {
   context.textAlign = "right";
   context.textBaseline = "middle";
 
-  for (const db of [0, -12, -24, -36, -48]) {
-    const y = top + ((0 - db) / 48) * plotHeight;
+  for (const value of [0, 0.25, 0.5, 0.75, 1, POWER_PLOT_MAX]) {
+    const y = bottom - (value / POWER_PLOT_MAX) * plotHeight;
     context.strokeStyle = "#e5e1e9";
     context.lineWidth = 1;
     context.beginPath();
@@ -175,7 +176,7 @@ function drawChart(power) {
     context.lineTo(right, y);
     context.stroke();
     context.fillStyle = "#79727f";
-    context.fillText(`${db} dB`, left - 9, y);
+    context.fillText(value.toFixed(value % 1 === 0 ? 1 : 2), left - 9, y);
   }
 
   if (!power) {
@@ -201,13 +202,8 @@ function drawChart(power) {
 
   const barWidth = Math.max(1, plotWidth / binCount - 1);
   for (let i = 0; i < binCount; i += 1) {
-    // const db = Math.max(
-    //   -48,
-    //   10 * Math.log10(Math.max(power[i], 1e-20) / Math.max(maxPower, 1e-20)),
-    // );
-    // const normalized = (db + 48) / 48;
-    // const barHeight = normalized * plotHeight;
-    const barHeight = maxPower > 0 ? (power[i] / maxPower) * plotHeight : 0;
+    const normalizedPower = maxPower > 0 ? Math.min(1, power[i] / maxPower) : 0;
+    const barHeight = (normalizedPower / POWER_PLOT_MAX) * plotHeight;
 
     const frequency = lastTrackedFrequencies
       ? lastTrackedFrequencies[i]

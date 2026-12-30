@@ -40,12 +40,12 @@
 
       <nav class="section-nav" aria-label="Page sections">
         <a href="index.html">Simple demo</a>
-        <a href="live.html">Live microphone demo</a>
+        <a href="live.html">Live spectrum</a>
         <a href="#spectrogram">Live spectrogram</a>
       </nav>
 
       <section class="overview">
-        <h2>Live frequency over time</h2>
+        <h2>Live Spectrogram</h2>
         <p>
           See how microphone input changes across the Resonate bank’s
           logarithmic frequency scale in fixed-frequency or frequency-tracking
@@ -59,17 +59,6 @@
         id="spectrogram"
         aria-labelledby="spectrogram-title"
       >
-        <div class="section-title-row">
-          <div>
-            <p class="eyebrow">LIVE AUDIO · WEBASSEMBLY</p>
-            <h2 id="spectrogram-title">Microphone spectrogram</h2>
-          </div>
-          <span class="engine-status">
-            <span class="engine-dot"></span>
-            <span id="engine-status">Loading WebAssembly…</span>
-          </span>
-        </div>
-
         <div class="live-controls">
           <button
             id="microphone-toggle"
@@ -109,6 +98,13 @@
               <span>Tracking</span>
             </span>
           </label>
+        </div>
+
+        <div class="section-status-row">
+          <span class="engine-status">
+            <span class="engine-dot"></span>
+            <span id="engine-status">Loading WebAssembly…</span>
+          </span>
         </div>
 
         <div class="chart-meta">

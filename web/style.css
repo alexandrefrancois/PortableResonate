@@ -48,12 +48,19 @@ a:hover { text-decoration: underline; }
 .section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .eyebrow { margin: 0 0 7px; color: var(--purple-light); font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
 .section-title-row h2 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: -.025em; }
-.engine-status { max-width: 190px; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; text-align: right; }
+.section-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.engine-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; text-align: right; }
 .engine-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #c79232; }
 .engine-dot.ready { background: #3c986c; }
 
 .controls { display: grid; grid-template-columns: minmax(200px, 1fr) 125px 150px auto; gap: 20px; align-items: end; margin-bottom: 28px; }
-.live-controls { display: flex; align-items: end; gap: 16px; margin-bottom: 28px; }
+.live-controls { display: flex; align-items: end; gap: 16px; margin-bottom: 12px; }
 .live-controls .bank-control { width: 145px; }
 .live-controls .mode-control { width: 190px; display: grid; gap: 9px; }
 .live-controls .block-control { width: 160px; display: grid; gap: 9px; }

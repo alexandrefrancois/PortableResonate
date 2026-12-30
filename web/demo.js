@@ -2,6 +2,8 @@ import createResonatorModule from "./resonator.js";
 
 const SAMPLE_RATE = 48000;
 const SIGNAL_SECONDS = 1;
+const TONE_MIN_FREQUENCY = 50;
+const TONE_MAX_FREQUENCY = 8500;
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
 const TRACKING_BAND_HEIGHT = 104;
@@ -12,7 +14,7 @@ const frequencySlider = document.querySelector("#tone-frequency");
 const frequencyValue = document.querySelector("#frequency-value");
 const bankSizeSelect = document.querySelector("#bank-size");
 const modeSelect = document.querySelector("#bank-mode");
-const analyzeButton = document.querySelector("#analyze");
+// const analyzeButton = document.querySelector("#analyze");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
 const context = canvas.getContext("2d");
@@ -27,6 +29,15 @@ let trackedFrequencyPointer = 0;
 let frequencies = [];
 let lastPower = null;
 let lastTrackedFrequencies = null;
+
+function toneFrequencyFromSlider(position) {
+  const normalizedPosition = Number(position) / 1000;
+  return TONE_MIN_FREQUENCY * (TONE_MAX_FREQUENCY / TONE_MIN_FREQUENCY) ** normalizedPosition;
+}
+
+function formatToneFrequency(frequency) {
+  return `${Math.round(frequency).toLocaleString()} Hz`;
+}
 
 function makeLogFrequencies(count) {
   const result = new Float32Array(count);
@@ -90,6 +101,7 @@ function makeBank(count) {
   module.HEAPF32.set(betas, betaPointer >>> 2);
   if (bankIsTracking) {
     module.HEAPF32.set(gammas, gammaPointer >>> 2);
+    const powerReferenceAlpha = 1 - Math.exp(-1 / SAMPLE_RATE);
     bank = module._trb_create(
       frequencyPointer,
       alphaPointer,
@@ -97,8 +109,8 @@ function makeBank(count) {
       gammaPointer,
       count,
       SAMPLE_RATE,
-      -15,
-      0.01,
+      -7,
+      powerReferenceAlpha,
       1024,
     );
   } else {
@@ -280,8 +292,8 @@ function drawTrackingConnectors(left, plotBottom, height, plotWidth) {
 
 function analyze() {
   if (!bank) return;
-  const toneFrequency = Number(frequencySlider.value);
-  frequencyValue.textContent = `${toneFrequency.toLocaleString()} Hz`;
+  const toneFrequency = toneFrequencyFromSlider(frequencySlider.value);
+  frequencyValue.textContent = formatToneFrequency(toneFrequency);
   const sampleCount = SAMPLE_RATE * SIGNAL_SECONDS;
   const heap = module.HEAPF32;
   const start = inputPointer >>> 2;
@@ -334,21 +346,23 @@ function setReady() {
   frequencySlider.disabled = false;
   bankSizeSelect.disabled = false;
   modeSelect.disabled = false;
-  analyzeButton.disabled = false;
+  // analyzeButton.disabled = false;
   analyze();
 }
 
-analyzeButton.addEventListener("click", () => {
-  try {
-    analyze();
-  } catch (error) {
-    statusLabel.textContent = error.message;
-    console.error(error);
-  }
-});
+// analyzeButton.addEventListener("click", () => {
+//   try {
+//     analyze();
+//   } catch (error) {
+//     statusLabel.textContent = error.message;
+//     console.error(error);
+//   }
+// });
 
 frequencySlider.addEventListener("input", () => {
-  frequencyValue.textContent = `${Number(frequencySlider.value).toLocaleString()} Hz`;
+  frequencyValue.textContent = formatToneFrequency(
+    toneFrequencyFromSlider(frequencySlider.value),
+  );
 });
 frequencySlider.addEventListener("change", () => {
   try {

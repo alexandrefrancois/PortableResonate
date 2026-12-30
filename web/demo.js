@@ -2,15 +2,19 @@ import createResonatorModule from "./resonator.js";
 
 const SAMPLE_RATE = 48000;
 const SIGNAL_SECONDS = 1;
+const TONE_MIN_FREQUENCY = 50;
+const TONE_MAX_FREQUENCY = 8500;
 const LOW_FREQUENCY = 32.7;
 const HIGH_FREQUENCY = 8868.97656;
+const TRACKING_BAND_HEIGHT = 104;
+const POWER_PLOT_MAX = 1.1;
 
 const statusLabel = document.querySelector("#engine-status");
 const frequencySlider = document.querySelector("#tone-frequency");
 const frequencyValue = document.querySelector("#frequency-value");
 const bankSizeSelect = document.querySelector("#bank-size");
 const modeSelect = document.querySelector("#bank-mode");
-const analyzeButton = document.querySelector("#analyze");
+// const analyzeButton = document.querySelector("#analyze");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
 const context = canvas.getContext("2d");
@@ -25,6 +29,15 @@ let trackedFrequencyPointer = 0;
 let frequencies = [];
 let lastPower = null;
 let lastTrackedFrequencies = null;
+
+function toneFrequencyFromSlider(position) {
+  const normalizedPosition = Number(position) / 1000;
+  return TONE_MIN_FREQUENCY * (TONE_MAX_FREQUENCY / TONE_MIN_FREQUENCY) ** normalizedPosition;
+}
+
+function formatToneFrequency(frequency) {
+  return `${Math.round(frequency).toLocaleString()} Hz`;
+}
 
 function makeLogFrequencies(count) {
   const result = new Float32Array(count);
@@ -57,7 +70,7 @@ function releaseBank() {
 function makeBank(count) {
   releaseBank();
   binCount = count;
-  bankIsTracking = modeSelect.value === "tracking";
+  bankIsTracking = modeSelect.checked;
   frequencies = makeLogFrequencies(count);
   const alphas = new Float32Array(count);
   const betas = new Float32Array(count);
@@ -88,6 +101,7 @@ function makeBank(count) {
   module.HEAPF32.set(betas, betaPointer >>> 2);
   if (bankIsTracking) {
     module.HEAPF32.set(gammas, gammaPointer >>> 2);
+    const powerReferenceAlpha = 1 - Math.exp(-1 / SAMPLE_RATE);
     bank = module._trb_create(
       frequencyPointer,
       alphaPointer,
@@ -95,8 +109,8 @@ function makeBank(count) {
       gammaPointer,
       count,
       SAMPLE_RATE,
-      -60,
-      0.01,
+      -7,
+      powerReferenceAlpha,
       1024,
     );
   } else {
@@ -143,6 +157,8 @@ function frequencyToX(frequency, left, plotWidth) {
 
 function drawChart(power) {
   if (power) lastPower = power;
+  const tracking = modeSelect.checked;
+  canvas.classList.toggle("tracking-chart", tracking);
   const pixelRatio = window.devicePixelRatio || 1;
   const bounds = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.floor(bounds.width * pixelRatio));
@@ -154,7 +170,7 @@ function drawChart(power) {
   const left = 42;
   const right = width - 12;
   const top = 10;
-  const bottom = height - 14;
+  const bottom = height - (tracking ? TRACKING_BAND_HEIGHT : 14);
   const plotWidth = right - left;
   const plotHeight = bottom - top;
 
@@ -163,8 +179,8 @@ function drawChart(power) {
   context.textAlign = "right";
   context.textBaseline = "middle";
 
-  for (const db of [0, -12, -24, -36, -48]) {
-    const y = top + ((0 - db) / 48) * plotHeight;
+  for (const value of [0, 0.25, 0.5, 0.75, 1, POWER_PLOT_MAX]) {
+    const y = bottom - (value / POWER_PLOT_MAX) * plotHeight;
     context.strokeStyle = "#e5e1e9";
     context.lineWidth = 1;
     context.beginPath();
@@ -172,7 +188,7 @@ function drawChart(power) {
     context.lineTo(right, y);
     context.stroke();
     context.fillStyle = "#79727f";
-    context.fillText(`${db} dB`, left - 9, y);
+    context.fillText(value.toFixed(value % 1 === 0 ? 1 : 2), left - 9, y);
   }
 
   if (!power) {
@@ -183,6 +199,7 @@ function drawChart(power) {
       left + plotWidth / 2,
       top + plotHeight / 2,
     );
+    drawTrackingConnectors(left, bottom, height, plotWidth);
     return;
   }
 
@@ -197,13 +214,8 @@ function drawChart(power) {
 
   const barWidth = Math.max(1, plotWidth / binCount - 1);
   for (let i = 0; i < binCount; i += 1) {
-    // const db = Math.max(
-    //   -48,
-    //   10 * Math.log10(Math.max(power[i], 1e-20) / Math.max(maxPower, 1e-20)),
-    // );
-    // const normalized = (db + 48) / 48;
-    // const barHeight = normalized * plotHeight;
-    const barHeight = maxPower > 0 ? (power[i] / maxPower) * plotHeight : 0;
+    const normalizedPower = maxPower > 0 ? Math.min(1, power[i] / maxPower) : 0;
+    const barHeight = (normalizedPower / POWER_PLOT_MAX) * plotHeight;
 
     const frequency = lastTrackedFrequencies
       ? lastTrackedFrequencies[i]
@@ -229,16 +241,59 @@ function drawChart(power) {
   context.lineTo(markerX, bottom);
   context.stroke();
   context.setLineDash([]);
+  drawTrackingConnectors(left, bottom, height, plotWidth);
   const frequencyReadout = lastTrackedFrequencies
     ? `Natural ${peakFrequency.toFixed(1)} Hz · resonant ${peakResonantFrequency.toFixed(1)} Hz`
     : `Frequency ${peakFrequency.toFixed(1)} Hz`;
   peakReadout.textContent = `Peak ${frequencyReadout} · power ${maxPower.toExponential(2)}`;
 }
 
+function drawTrackingConnectors(left, plotBottom, height, plotWidth) {
+  if (!modeSelect.checked) return;
+
+  const right = left + plotWidth;
+  const bandTop = plotBottom + 8;
+  const connectorTop = bandTop + 20;
+  const connectorHeight = Math.max(1, height - connectorTop - 5);
+  const naturalY = connectorTop + connectorHeight / 2;
+
+  context.strokeStyle = "#e5e1e9";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(left, bandTop);
+  context.lineTo(right, bandTop);
+  context.stroke();
+
+  context.fillStyle = "#79727f";
+  context.font = "10px Arial, Helvetica, sans-serif";
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText("Natural frequency → tracked frequency", left, naturalY + 12);
+
+  if (!frequencies.length || !lastTrackedFrequencies) return;
+  const count = Math.min(frequencies.length, lastTrackedFrequencies.length);
+  for (let i = 0; i < count; i += 1) {
+    const naturalX = frequencyToX(frequencies[i], left, plotWidth);
+    const trackedX = frequencyToX(lastTrackedFrequencies[i], left, plotWidth);
+    context.globalAlpha = 0.24;
+    context.strokeStyle = "#8a70a8";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(naturalX, naturalY);
+    context.lineTo(trackedX, plotBottom);
+    context.stroke();
+    context.globalAlpha = 0.75;
+    context.fillStyle = "#563080";
+    context.fillRect(naturalX - 1, naturalY - 1, 2, 2);
+    context.fillRect(trackedX - 1, plotBottom - 1, 2, 2);
+  }
+  context.globalAlpha = 1;
+}
+
 function analyze() {
   if (!bank) return;
-  const toneFrequency = Number(frequencySlider.value);
-  frequencyValue.textContent = `${toneFrequency.toLocaleString()} Hz`;
+  const toneFrequency = toneFrequencyFromSlider(frequencySlider.value);
+  frequencyValue.textContent = formatToneFrequency(toneFrequency);
   const sampleCount = SAMPLE_RATE * SIGNAL_SECONDS;
   const heap = module.HEAPF32;
   const start = inputPointer >>> 2;
@@ -291,21 +346,23 @@ function setReady() {
   frequencySlider.disabled = false;
   bankSizeSelect.disabled = false;
   modeSelect.disabled = false;
-  analyzeButton.disabled = false;
+  // analyzeButton.disabled = false;
   analyze();
 }
 
-analyzeButton.addEventListener("click", () => {
-  try {
-    analyze();
-  } catch (error) {
-    statusLabel.textContent = error.message;
-    console.error(error);
-  }
-});
+// analyzeButton.addEventListener("click", () => {
+//   try {
+//     analyze();
+//   } catch (error) {
+//     statusLabel.textContent = error.message;
+//     console.error(error);
+//   }
+// });
 
 frequencySlider.addEventListener("input", () => {
-  frequencyValue.textContent = `${Number(frequencySlider.value).toLocaleString()} Hz`;
+  frequencyValue.textContent = formatToneFrequency(
+    toneFrequencyFromSlider(frequencySlider.value),
+  );
 });
 frequencySlider.addEventListener("change", () => {
   try {

@@ -1,4 +1,7 @@
 /*
+resonate.hpp - v0.1.0 (2026-12-31)
+https://github.com/alexandrefrancois/PortableResonate
+
 MIT License
 
 Copyright(c) 2026 Alexandre R.J.Francois

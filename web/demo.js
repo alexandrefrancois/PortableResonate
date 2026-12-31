@@ -14,6 +14,8 @@ const frequencySlider = document.querySelector("#tone-frequency");
 const frequencyValue = document.querySelector("#frequency-value");
 const bankSizeSelect = document.querySelector("#bank-size");
 const modeSelect = document.querySelector("#bank-mode");
+const trackingThreshold = document.querySelector("#tracking-threshold");
+const trackingThresholdValue = document.querySelector("#tracking-threshold-value");
 // const analyzeButton = document.querySelector("#analyze");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
@@ -29,6 +31,7 @@ let trackedFrequencyPointer = 0;
 let frequencies = [];
 let lastPower = null;
 let lastTrackedFrequencies = null;
+let selectedThresholdDb = Number(trackingThreshold.value);
 
 function toneFrequencyFromSlider(position) {
   const normalizedPosition = Number(position) / 1000;
@@ -109,7 +112,7 @@ function makeBank(count) {
       gammaPointer,
       count,
       SAMPLE_RATE,
-      -7,
+      selectedThresholdDb,
       powerReferenceAlpha,
       1024,
     );
@@ -384,6 +387,23 @@ bankSizeSelect.addEventListener("change", () => {
 });
 
 modeSelect.addEventListener("change", () => {
+  trackingThreshold.disabled = !modeSelect.checked;
+  try {
+    makeBank(Number(bankSizeSelect.value));
+    analyze();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+    console.error(error);
+  }
+});
+
+trackingThreshold.addEventListener("input", () => {
+  selectedThresholdDb = Number(trackingThreshold.value);
+  trackingThresholdValue.textContent = `${selectedThresholdDb} dB`;
+});
+
+trackingThreshold.addEventListener("change", () => {
+  if (!modeSelect.checked) return;
   try {
     makeBank(Number(bankSizeSelect.value));
     analyze();

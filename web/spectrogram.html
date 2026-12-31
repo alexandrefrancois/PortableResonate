@@ -98,6 +98,26 @@
               <span>Tracking</span>
             </span>
           </label>
+          <label class="threshold-control" for="tracking-threshold">
+            <span class="control-label">Tracking threshold</span>
+            <span class="threshold-value">
+              <input
+                id="tracking-threshold"
+                type="range"
+                min="-60"
+                max="-5"
+                step="1"
+                value="-25"
+                disabled
+              />
+              <output id="tracking-threshold-value" for="tracking-threshold"
+                >−25 dB</output
+              >
+            </span>
+            <span class="range-labels"
+              ><span>−60 dB</span><span>−5 dB</span></span
+            >
+          </label>
         </div>
 
         <div class="section-status-row">
@@ -126,10 +146,31 @@
           <span>Older audio</span><span>Time</span><span>Now</span>
         </div>
         <div class="spectrogram-legend">
-          <span>Lower response</span>
           <span class="legend-gradient" aria-hidden="true"></span>
-          <span>Higher response</span>
+          <div
+            id="spectrogram-legend-values"
+            class="legend-values"
+            aria-hidden="true"
+          ></div>
         </div>
+        <label class="spectrogram-floor-control" for="spectrogram-floor-db">
+          <span class="threshold-value">
+            <input
+              id="spectrogram-floor-db"
+              type="range"
+              min="-60"
+              max="-10"
+              step="1"
+              value="-40"
+            />
+            <output id="spectrogram-floor-value" for="spectrogram-floor-db"
+              >−40 dB</output
+            >
+          </span>
+          <span class="range-labels"
+            ><span>−60 dB</span> dB cutoff <span>−10 dB</span></span
+          >
+        </label>
         <p class="chart-note">
           New audio appears at the right and moves left. In frequency-tracking
           mode, resonator values are merged into the tracked-frequency line;

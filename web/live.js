@@ -9,6 +9,8 @@ const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
 const modeSelect = document.querySelector("#bank-mode");
 const blockSizeSelect = document.querySelector("#block-size");
+const trackingThreshold = document.querySelector("#tracking-threshold");
+const trackingThresholdValue = document.querySelector("#tracking-threshold-value");
 const peakReadout = document.querySelector("#peak-readout");
 const canvas = document.querySelector("#response-chart");
 const context = canvas.getContext("2d");
@@ -16,6 +18,7 @@ const context = canvas.getContext("2d");
 const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 let selectedBinCount = Number(bankSizeSelect.value);
 let selectedBlockSize = Number(blockSizeSelect.value);
+let selectedThresholdDb = Number(trackingThreshold.value);
 let frequencies = new Float32Array(0);
 let latestResonantFrequencies = null;
 let latestPower = null;
@@ -198,7 +201,13 @@ function requestDraw() {
 function configureWorker(sampleRate, binCount, tracking) {
   return new Promise((resolve, reject) => {
     configured = { resolve, reject };
-    analysisWorker.postMessage({ type: "configure", sampleRate, binCount, tracking });
+    analysisWorker.postMessage({
+      type: "configure",
+      sampleRate,
+      binCount,
+      tracking,
+      thresholdDb: selectedThresholdDb,
+    });
   });
 }
 
@@ -346,6 +355,7 @@ bankSizeSelect.addEventListener("change", async () => {
 });
 
 modeSelect.addEventListener("change", async () => {
+  trackingThreshold.disabled = !modeSelect.checked;
   if (!isListening || !audioContext) {
     latestPower = null;
     latestResonantFrequencies = null;
@@ -368,6 +378,27 @@ modeSelect.addEventListener("change", async () => {
     statusLabel.textContent = error.message;
   } finally {
     modeSelect.disabled = false;
+  }
+});
+
+trackingThreshold.addEventListener("input", () => {
+  selectedThresholdDb = Number(trackingThreshold.value);
+  trackingThresholdValue.textContent = `${selectedThresholdDb} dB`;
+});
+
+trackingThreshold.addEventListener("change", async () => {
+  if (!isListening || !audioContext || !modeSelect.checked) return;
+  trackingThreshold.disabled = true;
+  try {
+    await configureWorker(audioContext.sampleRate, selectedBinCount, true);
+    latestPower = null;
+    latestResonantFrequencies = null;
+    peakReadout.textContent = "Waiting for audio…";
+    requestDraw();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+  } finally {
+    trackingThreshold.disabled = !modeSelect.checked;
   }
 });
 

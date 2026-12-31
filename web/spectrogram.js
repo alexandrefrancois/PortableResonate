@@ -13,6 +13,8 @@ const microphoneToggle = document.querySelector("#microphone-toggle");
 const bankSizeSelect = document.querySelector("#bank-size");
 const modeSelect = document.querySelector("#bank-mode");
 const blockSizeSelect = document.querySelector("#block-size");
+const trackingThreshold = document.querySelector("#tracking-threshold");
+const trackingThresholdValue = document.querySelector("#tracking-threshold-value");
 const frequencyAxis = document.querySelector("#spectrogram-frequency-axis");
 const canvas = document.querySelector("#spectrogram-chart");
 const context = canvas.getContext("2d", { alpha: false });
@@ -21,6 +23,7 @@ const analysisWorker = new Worker("./live-worker.js", { type: "module" });
 let selectedBinCount = Number(bankSizeSelect.value);
 let selectedBlockSize = Number(blockSizeSelect.value);
 let selectedTracking = false;
+let selectedThresholdDb = Number(trackingThreshold.value);
 let frequencies = new Float32Array(0);
 let smoothedMaxPower = 0;
 let analysisSampleRate = 0;
@@ -513,7 +516,7 @@ function configureWorker(sampleRate, binCount, tracking, preserveHistory = false
       sampleRate,
       binCount,
       tracking,
-      thresholdDb: -25,
+      thresholdDb: selectedThresholdDb,
     });
   });
 }
@@ -629,6 +632,7 @@ bankSizeSelect.addEventListener("change", async () => {
 
 modeSelect.addEventListener("change", async () => {
   selectedTracking = modeSelect.checked;
+  trackingThreshold.disabled = !selectedTracking;
   renderFrequencyAxis();
   smoothedMaxPower = 0;
   if (!isListening || !audioContext) {
@@ -644,6 +648,25 @@ modeSelect.addEventListener("change", async () => {
     statusLabel.textContent = error.message;
   } finally {
     modeSelect.disabled = false;
+  }
+});
+
+trackingThreshold.addEventListener("input", () => {
+  selectedThresholdDb = Number(trackingThreshold.value);
+  trackingThresholdValue.textContent = `${selectedThresholdDb} dB`;
+});
+
+trackingThreshold.addEventListener("change", async () => {
+  if (!isListening || !audioContext || !selectedTracking) return;
+  trackingThreshold.disabled = true;
+  try {
+    await configureWorker(audioContext.sampleRate, selectedBinCount, selectedTracking, true);
+    resizeCanvas();
+    requestDraw();
+  } catch (error) {
+    statusLabel.textContent = error.message;
+  } finally {
+    trackingThreshold.disabled = !selectedTracking;
   }
 });
 

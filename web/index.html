@@ -117,6 +117,26 @@
               <span>Tracking</span>
             </span>
           </label>
+          <label class="threshold-control" for="tracking-threshold">
+            <span class="control-label">Tracking threshold</span>
+            <span class="threshold-value">
+              <input
+                id="tracking-threshold"
+                type="range"
+                min="-60"
+                max="-5"
+                step="1"
+                value="-7"
+                disabled
+              />
+              <output id="tracking-threshold-value" for="tracking-threshold"
+                >−7 dB</output
+              >
+            </span>
+            <span class="range-labels"
+              ><span>−60 dB</span><span>−5 dB</span></span
+            >
+          </label>
         </div>
 
         <div class="chart-meta">

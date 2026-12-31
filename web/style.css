@@ -106,8 +106,11 @@ select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #c8c5cd; 
 #spectrogram-chart { display: block; width: 100%; height: 285px; border-radius: 2px; background: #11101a; }
 .spectrogram-axis { margin: 8px 0 0; display: flex; justify-content: space-between; color: #77727c; font-size: 11px; }
 .spectrogram-time-axis { margin-top: 8px; display: flex; justify-content: space-between; color: #77727c; font-size: 10px; }
-.spectrogram-legend { margin-top: 14px; display: flex; align-items: center; gap: 10px; color: #77727c; font-size: 10px; }
-.legend-gradient { width: 110px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, rgb(0 0 4) 0.00%, rgb(29 17 71) 12.55%, rgb(81 18 124) 25.10%, rgb(131 38 129) 37.65%, rgb(183 55 121) 50.20%, rgb(231 82 99) 62.75%, rgb(252 137 97) 75.29%, rgb(254 196 136) 87.84%, rgb(252 253 191) 100.00%); }
+.spectrogram-legend { margin-top: 14px; display: grid; gap: 5px; color: #77727c; font-size: 10px; }
+.legend-gradient { width: 100%; height: 10px; border-radius: 2px; background: linear-gradient(90deg, rgb(0 0 4) 0.00%, rgb(29 17 71) 12.55%, rgb(81 18 124) 25.10%, rgb(131 38 129) 37.65%, rgb(183 55 121) 50.20%, rgb(231 82 99) 62.75%, rgb(252 137 97) 75.29%, rgb(254 196 136) 87.84%, rgb(252 253 191) 100.00%); }
+.legend-values { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.spectrogram-floor-control { display: grid; gap: 7px; margin-top: 18px; }
+.spectrogram-floor-control .threshold-value { gap: 12px; }
 
 .implementation { padding: 43px 0 27px; scroll-margin-top: 20px; }
 .implementation h2 { margin-bottom: 19px; font-size: 27px; }

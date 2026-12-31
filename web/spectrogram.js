@@ -3,7 +3,6 @@ const HIGH_FREQUENCY = 8868.97656;
 const DISPLAY_LOW_FREQUENCY = 20;
 const DISPLAY_HIGH_FREQUENCY = 20000;
 const POWER_TIME_CONSTANT_SECONDS = 1;
-const DB_RANGE = 40;
 const MAX_CANVAS_WIDTH = 2048;
 const MAX_CANVAS_HEIGHT = 1024;
 const HISTORY_COLUMNS_PER_DISPLAY_PIXEL = 1;
@@ -15,6 +14,9 @@ const modeSelect = document.querySelector("#bank-mode");
 const blockSizeSelect = document.querySelector("#block-size");
 const trackingThreshold = document.querySelector("#tracking-threshold");
 const trackingThresholdValue = document.querySelector("#tracking-threshold-value");
+const floorDbSlider = document.querySelector("#spectrogram-floor-db");
+const floorDbValue = document.querySelector("#spectrogram-floor-value");
+const legendValues = document.querySelector("#spectrogram-legend-values");
 const frequencyAxis = document.querySelector("#spectrogram-frequency-axis");
 const canvas = document.querySelector("#spectrogram-chart");
 const context = canvas.getContext("2d", { alpha: false });
@@ -24,6 +26,7 @@ let selectedBinCount = Number(bankSizeSelect.value);
 let selectedBlockSize = Number(blockSizeSelect.value);
 let selectedTracking = false;
 let selectedThresholdDb = Number(trackingThreshold.value);
+let selectedFloorDb = Number(floorDbSlider.value);
 let frequencies = new Float32Array(0);
 let smoothedMaxPower = 0;
 let analysisSampleRate = 0;
@@ -334,7 +337,20 @@ function renderFrequencyAxis() {
   }
 }
 
+function renderColorLegend(floorDb) {
+  const tickCount = 5;
+  const ticks = Array.from({ length: tickCount }, (_, index) => {
+    const value = floorDb + ((-floorDb) * index) / (tickCount - 1);
+    const label = Number.isInteger(value) ? String(value) : value.toFixed(1);
+    const tick = document.createElement("span");
+    tick.textContent = `${label} dB`;
+    return tick;
+  });
+  legendValues.replaceChildren(...ticks);
+}
+
 renderFrequencyAxis();
+renderColorLegend(selectedFloorDb);
 
 function resizeCanvas() {
   const pixelRatio = Number.isFinite(window.devicePixelRatio)
@@ -432,10 +448,13 @@ function addColumn(power, trackedFrequencies = null, bankSmoothedPeakPower, samp
 
   const levels = new Uint8Array(power.length);
   if (smoothedMaxPower > 0) {
-    const floor = smoothedMaxPower * 10 ** (-DB_RANGE / 10);
+    const floor = smoothedMaxPower * 10 ** (selectedFloorDb / 10);
     for (let i = 0; i < power.length; i += 1) {
       const db = 10 * Math.log10(Math.max(linePower[i], floor) / smoothedMaxPower);
-      const normalizedPower = Math.max(0, Math.min(1, (db + DB_RANGE) / DB_RANGE));
+      const normalizedPower = Math.max(
+        0,
+        Math.min(1, (db - selectedFloorDb) / -selectedFloorDb),
+      );
       levels[i] = Math.round(normalizedPower * 255);
     }
   }
@@ -668,6 +687,17 @@ trackingThreshold.addEventListener("change", async () => {
   } finally {
     trackingThreshold.disabled = !selectedTracking;
   }
+});
+
+floorDbSlider.addEventListener("input", () => {
+  floorDbValue.textContent = `${floorDbSlider.value} dB`;
+  renderColorLegend(Number(floorDbSlider.value));
+});
+
+floorDbSlider.addEventListener("change", () => {
+  selectedFloorDb = Number(floorDbSlider.value);
+  clearHistory();
+  requestDraw();
 });
 
 blockSizeSelect.addEventListener("change", () => {

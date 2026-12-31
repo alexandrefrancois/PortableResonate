@@ -1,5 +1,4 @@
-#include "resonate/resonator_bank.hpp"
-#include "resonate/tracking_resonator_bank.hpp"
+#include "resonate/resonate.hpp"
 
 #include <cstddef>
 #include <cstdint>

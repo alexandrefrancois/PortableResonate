@@ -1,6 +1,4 @@
-# Portable Resonate resonator bank
-
-**Warning**: this project is work in progress, developed as an experiment with heavy use of AI.
+# Portable Resonate
 
 This workspace contains header-only C++ implementations of fixed-frequency and tracking Resonate resonator banks. They use standard C++ and have no Apple Accelerate or platform SIMD dependency. Their hot loops store each real/imaginary component and coefficient in separate arrays, so C++ optimizing compilers can vectorize work across resonators. With Emscripten, `-O3 -msimd128` enables WebAssembly SIMD where supported by the browser. The browser demo lets you switch between the fixed and tangent tracking banks.
 
@@ -9,7 +7,7 @@ The update follows the reference bank equations. Per bin, the raw complex state 
 ## Fixed Frequency Bank
 
 ```cpp
-#include "resonate/resonator_bank.hpp"
+#include "resonate/resonate.hpp"
 
 float frequencies[] = {110.0f, 220.0f, 440.0f};
 float alpha[]       = {0.01f, 0.015f, 0.02f};
@@ -28,7 +26,7 @@ Check `bank.is_valid()` after construction. `process_sample` is intended for aud
 `TrackingResonatorBank` is the tangent-rule tracking implementation. It adapts each resonator’s phasor step from the normalized imaginary part of the phase-difference vector. This avoids `atan2` in the per-sample tracking loop; `copy_frequencies` uses `atan2` only when the caller requests frequency readout. The bank tracks only lanes whose power clears a threshold relative to a smoothed bank peak, and restores the natural frequency below that threshold.
 
 ```cpp
-#include "resonate/tracking_resonator_bank.hpp"
+#include "resonate/resonate.hpp"
 
 float natural_frequencies[] = {110.0f, 220.0f, 440.0f};
 float alpha[] = {0.01f, 0.015f, 0.02f};

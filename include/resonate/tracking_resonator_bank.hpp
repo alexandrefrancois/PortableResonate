@@ -20,6 +20,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <atomic>
 #include <vector>
 
 namespace resonate
@@ -92,6 +93,25 @@ namespace resonate
         std::size_t size() const noexcept { return valid_ ? count_ : 0; }
         float smoothed_peak_power() const noexcept { return valid_ ? power_reference_ : 0.0f; }
 
+        // Update the relative power threshold from any thread. Returns false
+        // when the dB value cannot be represented as a finite positive ratio.
+        bool set_threshold_db(float threshold_db) noexcept
+        {
+            if (!std::isfinite(threshold_db))
+                return false;
+            const float ratio = std::pow(10.0f, threshold_db / 10.0f);
+            if (!std::isfinite(ratio) || ratio <= 0.0f)
+                return false;
+            threshold_ratio_.store(ratio, std::memory_order_relaxed);
+            return true;
+        }
+
+        // Return the current relative power threshold in dB.
+        float threshold_db() const noexcept
+        {
+            return 10.0f * std::log10(threshold_ratio_.load(std::memory_order_relaxed));
+        }
+
         // Process one input sample. If power_out is non-null, write smoothed
         // power for each resonator. No allocation occurs in this function.
         inline void process_sample(float input, float *power_out = nullptr) noexcept
@@ -124,7 +144,8 @@ namespace resonate
                 power_reference_ = 1.0e-10f;
             if (power_reference_ > 0.25f)
                 power_reference_ = 0.25f;
-            tracking_power_threshold_ = std::fmax(1.0e-8f, power_reference_ * threshold_ratio_);
+            tracking_power_threshold_ = std::fmax(1.0e-8f,
+                                                  power_reference_ * threshold_ratio_.load(std::memory_order_relaxed));
 
             for (std::size_t i = 0; i < count_; ++i)
             {
@@ -262,7 +283,7 @@ namespace resonate
 
         std::size_t count_;
         float sample_rate_;
-        float threshold_ratio_;
+        std::atomic<float> threshold_ratio_;
         float power_reference_alpha_;
         float power_reference_ = 1.0e-4f;
         float tracking_power_threshold_ = 1.0e-8f;
